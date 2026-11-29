@@ -186,6 +186,63 @@ func TestGenerateChallenge(t *testing.T) {
 			if !strings.Contains(req.Messages[0].Content, "loops") {
 				t.Errorf("prompt does not contain the topic")
 			}
+			if req.ResponseFormat.Type != "json_schema" {
+				t.Errorf("response_format type = %q, want json_schema", req.ResponseFormat.Type)
+			}
+			schema := req.ResponseFormat.JSONSchema
+			if schema.Name != "challenge" || !schema.Strict {
+				t.Errorf("response_format schema = name %q, strict %v; want name challenge, strict true", schema.Name, schema.Strict)
+			}
+			wantRequired := []string{"assignment", "starter_code", "test_code", "solution_code", "difficulty", "topics"}
+			if !reflect.DeepEqual(schema.Schema.Required, wantRequired) {
+				t.Errorf("schema required = %v, want %v", schema.Schema.Required, wantRequired)
+			}
+			if len(schema.Schema.Properties) != len(wantRequired) {
+				t.Errorf("schema has %d properties, want %d", len(schema.Schema.Properties), len(wantRequired))
+			}
+			if schema.Schema.AdditionalProperties {
+				t.Error("schema allows additional properties; strict mode requires additionalProperties: false")
+			}
+			if req.Provider != nil {
+				t.Errorf("request provider prefs = %+v, want none for a generator without requireParams", req.Provider)
+			}
+		})
+	}
+}
+
+func TestGenerateChallengeRequireParams(t *testing.T) {
+	tests := []struct {
+		name          string
+		requireParams bool
+	}{
+		{"routed to supporting providers only", true},
+		{"any provider", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotBody []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotBody, _ = io.ReadAll(r.Body)
+				w.Write([]byte(completionBody(`{}`)))
+			}))
+			defer srv.Close()
+
+			g := chatGenerator{name: "test", url: srv.URL, model: "test-model", apiKey: "test-key", requireParams: tt.requireParams}
+			_, _ = g.GenerateChallenge(t.Context(), "loops")
+
+			var req chatRequest
+			if err := json.Unmarshal(gotBody, &req); err != nil {
+				t.Fatalf("decoding request body: %v", err)
+			}
+			if tt.requireParams {
+				if req.Provider == nil || !req.Provider.RequireParameters {
+					t.Errorf("request provider prefs = %+v, want require_parameters: true", req.Provider)
+				}
+				return
+			}
+			if req.Provider != nil {
+				t.Errorf("request provider prefs = %+v, want none", req.Provider)
+			}
 		})
 	}
 }

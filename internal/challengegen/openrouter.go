@@ -16,9 +16,10 @@ func NewOpenRouterGenerator() (Generator, error) {
 		return nil, errors.New("OPENROUTER_API_KEY is not set")
 	}
 	return chatGenerator{
-		name:   "OpenRouter",
-		url:    openRouterURL,
-		model:  openRouterModel,
-		apiKey: apiKey,
+		name:          "OpenRouter",
+		url:           openRouterURL,
+		model:         openRouterModel,
+		apiKey:        apiKey,
+		requireParams: true,
 	}, nil
 }

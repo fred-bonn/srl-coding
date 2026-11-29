@@ -20,9 +20,9 @@ func TestNewOpenRouterGenerator(t *testing.T) {
 		if !ok {
 			t.Fatalf("NewOpenRouterGenerator() = %T, want chatGenerator", g)
 		}
-		if gg.name != "OpenRouter" || gg.url != openRouterURL || gg.model != openRouterModel || gg.apiKey != "test-key" {
-			t.Errorf("generator = name %q, url %q, model %q, apiKey %q; want name OpenRouter, url %q, model %q, apiKey test-key",
-				gg.name, gg.url, gg.model, gg.apiKey, openRouterURL, openRouterModel)
+		if gg.name != "OpenRouter" || gg.url != openRouterURL || gg.model != openRouterModel || gg.apiKey != "test-key" || !gg.requireParams {
+			t.Errorf("generator = name %q, url %q, model %q, apiKey %q, requireParams %v; want name OpenRouter, url %q, model %q, apiKey test-key, requireParams true",
+				gg.name, gg.url, gg.model, gg.apiKey, gg.requireParams, openRouterURL, openRouterModel)
 		}
 	})
 }

@@ -20,9 +20,9 @@ func TestNewOpencodeGenerator(t *testing.T) {
 		if !ok {
 			t.Fatalf("NewOpencodeGenerator() = %T, want chatGenerator", g)
 		}
-		if gg.name != "OpenCode" || gg.url != opencodeURL || gg.model != opencodeModel || gg.apiKey != "test-key" {
-			t.Errorf("generator = name %q, url %q, model %q, apiKey %q; want name OpenCode, url %q, model %q, apiKey test-key",
-				gg.name, gg.url, gg.model, gg.apiKey, opencodeURL, opencodeModel)
+		if gg.name != "OpenCode" || gg.url != opencodeURL || gg.model != opencodeModel || gg.apiKey != "test-key" || gg.requireParams {
+			t.Errorf("generator = name %q, url %q, model %q, apiKey %q, requireParams %v; want name OpenCode, url %q, model %q, apiKey test-key, requireParams false",
+				gg.name, gg.url, gg.model, gg.apiKey, gg.requireParams, opencodeURL, opencodeModel)
 		}
 	})
 }
