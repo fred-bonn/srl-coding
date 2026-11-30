@@ -11,7 +11,6 @@ import (
 	"github.com/fred-bonn/srlcode/internal/challenge"
 	"github.com/fred-bonn/srlcode/internal/challengegen"
 	"github.com/fred-bonn/srlcode/internal/database"
-	"github.com/fred-bonn/srlcode/internal/lessons"
 	"github.com/fred-bonn/srlcode/internal/srs"
 	"github.com/fred-bonn/srlcode/internal/testdb"
 )
@@ -30,7 +29,6 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 	db := testdb.New()
 	ctx := context.Background()
 
-	var ls []lessons.Lesson
 	var topicIDs []uuid.UUID
 	challengeOf := map[uuid.UUID]uuid.UUID{}
 	for i := 1; i <= 3; i++ {
@@ -63,10 +61,10 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 			LessonNumber: int32(i),
 			TopicID:      topic.ID,
 			ChallengeID:  challenge.ID,
+			Content:      "content " + digit,
 		}); err != nil {
 			t.Fatalf("creating lesson: %v", err)
 		}
-		ls = append(ls, lessons.Lesson{ID: id, Number: i, Content: "content " + digit})
 	}
 
 	user, err := db.CreateUser(ctx, database.CreateUserParams{Email: "user@example.com", PasswordHash: "hash"})
@@ -81,7 +79,7 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 		challengeOf: challengeOf,
 		clock:       time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC),
 	}
-	f.svc = New(db, srs.Fixed{}, challenge.NewPicker(db, nil), ls, func(id uuid.UUID) bool { return isTest })
+	f.svc = New(db, srs.Fixed{}, challenge.NewPicker(db, nil), func(id uuid.UUID) bool { return isTest })
 	f.svc.now = func() time.Time { return f.clock }
 	return f
 }
@@ -124,6 +122,9 @@ func TestTodayIntroducesLessonTopic(t *testing.T) {
 	view := f.view(t)
 	if view.Lesson == nil || view.Lesson.ID != "python-001-topic" {
 		t.Fatalf("expected lesson 1, got %+v", view.Lesson)
+	}
+	if view.Lesson.Content != "content 1" || view.Lesson.Assignment != "assignment 1" {
+		t.Fatalf("lesson content should come from the database, got %+v", view.Lesson)
 	}
 	if len(view.Queue) != 1 || view.Queue[0].TopicID != f.topicIDs[0].String() {
 		t.Fatalf("expected lesson 1 topic in queue, got %+v", view.Queue)

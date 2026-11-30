@@ -2,7 +2,10 @@
 SELECT * FROM lessons WHERE id = $1;
 
 -- name: CreateLesson :exec
-INSERT INTO lessons (id, lesson_number, topic_id, challenge_id) VALUES ($1, $2, $3, $4);
+INSERT INTO lessons (id, lesson_number, topic_id, challenge_id, content) VALUES ($1, $2, $3, $4, $5);
+
+-- name: UpdateLessonContent :exec
+UPDATE lessons SET content = $2 WHERE id = $1;
 
 -- name: GetCurrentLesson :one
 SELECT l.* FROM lessons l

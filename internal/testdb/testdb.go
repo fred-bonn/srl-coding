@@ -107,7 +107,18 @@ func (d *DB) CreateLesson(ctx context.Context, arg database.CreateLessonParams) 
 		LessonNumber: arg.LessonNumber,
 		TopicID:      arg.TopicID,
 		ChallengeID:  arg.ChallengeID,
+		Content:      arg.Content,
 	}
+	return nil
+}
+
+func (d *DB) UpdateLessonContent(ctx context.Context, arg database.UpdateLessonContentParams) error {
+	lesson, ok := d.Lessons[arg.ID]
+	if !ok {
+		return sql.ErrNoRows
+	}
+	lesson.Content = arg.Content
+	d.Lessons[arg.ID] = lesson
 	return nil
 }
 

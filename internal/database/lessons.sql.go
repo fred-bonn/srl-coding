@@ -12,7 +12,7 @@ import (
 )
 
 const createLesson = `-- name: CreateLesson :exec
-INSERT INTO lessons (id, lesson_number, topic_id, challenge_id) VALUES ($1, $2, $3, $4)
+INSERT INTO lessons (id, lesson_number, topic_id, challenge_id, content) VALUES ($1, $2, $3, $4, $5)
 `
 
 type CreateLessonParams struct {
@@ -20,6 +20,7 @@ type CreateLessonParams struct {
 	LessonNumber int32
 	TopicID      uuid.UUID
 	ChallengeID  uuid.UUID
+	Content      string
 }
 
 func (q *Queries) CreateLesson(ctx context.Context, arg CreateLessonParams) error {
@@ -28,12 +29,13 @@ func (q *Queries) CreateLesson(ctx context.Context, arg CreateLessonParams) erro
 		arg.LessonNumber,
 		arg.TopicID,
 		arg.ChallengeID,
+		arg.Content,
 	)
 	return err
 }
 
 const getCurrentLesson = `-- name: GetCurrentLesson :one
-SELECT l.id, l.lesson_number, l.topic_id, l.challenge_id FROM lessons l
+SELECT l.id, l.lesson_number, l.topic_id, l.challenge_id, l.content FROM lessons l
 WHERE NOT EXISTS (
     SELECT 1 FROM user_lessons ul
     WHERE ul.user_id = $1 AND ul.lesson_id = l.id
@@ -50,12 +52,13 @@ func (q *Queries) GetCurrentLesson(ctx context.Context, userID uuid.UUID) (Lesso
 		&i.LessonNumber,
 		&i.TopicID,
 		&i.ChallengeID,
+		&i.Content,
 	)
 	return i, err
 }
 
 const getLesson = `-- name: GetLesson :one
-SELECT id, lesson_number, topic_id, challenge_id FROM lessons WHERE id = $1
+SELECT id, lesson_number, topic_id, challenge_id, content FROM lessons WHERE id = $1
 `
 
 func (q *Queries) GetLesson(ctx context.Context, id string) (Lesson, error) {
@@ -66,12 +69,13 @@ func (q *Queries) GetLesson(ctx context.Context, id string) (Lesson, error) {
 		&i.LessonNumber,
 		&i.TopicID,
 		&i.ChallengeID,
+		&i.Content,
 	)
 	return i, err
 }
 
 const getLessonByTopic = `-- name: GetLessonByTopic :one
-SELECT id, lesson_number, topic_id, challenge_id FROM lessons WHERE topic_id = $1
+SELECT id, lesson_number, topic_id, challenge_id, content FROM lessons WHERE topic_id = $1
 `
 
 func (q *Queries) GetLessonByTopic(ctx context.Context, topicID uuid.UUID) (Lesson, error) {
@@ -82,6 +86,21 @@ func (q *Queries) GetLessonByTopic(ctx context.Context, topicID uuid.UUID) (Less
 		&i.LessonNumber,
 		&i.TopicID,
 		&i.ChallengeID,
+		&i.Content,
 	)
 	return i, err
+}
+
+const updateLessonContent = `-- name: UpdateLessonContent :exec
+UPDATE lessons SET content = $2 WHERE id = $1
+`
+
+type UpdateLessonContentParams struct {
+	ID      string
+	Content string
+}
+
+func (q *Queries) UpdateLessonContent(ctx context.Context, arg UpdateLessonContentParams) error {
+	_, err := q.db.ExecContext(ctx, updateLessonContent, arg.ID, arg.Content)
+	return err
 }

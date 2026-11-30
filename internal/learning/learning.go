@@ -16,7 +16,6 @@ import (
 
 	"github.com/fred-bonn/srlcode/internal/challenge"
 	"github.com/fred-bonn/srlcode/internal/database"
-	"github.com/fred-bonn/srlcode/internal/lessons"
 	"github.com/fred-bonn/srlcode/internal/srs"
 )
 
@@ -35,18 +34,12 @@ type Service struct {
 	isTest func(uuid.UUID) bool
 	now    func() time.Time
 
-	byID map[string]lessons.Lesson
-
 	mu     sync.Mutex
 	offset map[uuid.UUID]int
 }
 
-func New(db database.Querier, sched srs.Scheduler, picker *challenge.Picker, ls []lessons.Lesson, isTest func(uuid.UUID) bool) *Service {
-	byID := make(map[string]lessons.Lesson, len(ls))
-	for _, lesson := range ls {
-		byID[lesson.ID] = lesson
-	}
-	return &Service{db: db, sched: sched, picker: picker, isTest: isTest, now: time.Now, byID: byID, offset: map[uuid.UUID]int{}}
+func New(db database.Querier, sched srs.Scheduler, picker *challenge.Picker, isTest func(uuid.UUID) bool) *Service {
+	return &Service{db: db, sched: sched, picker: picker, isTest: isTest, now: time.Now, offset: map[uuid.UUID]int{}}
 }
 
 type LessonView struct {
@@ -130,9 +123,9 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 	view := TodayView{Queue: []QueueItem{}, OpenAttempts: []AttemptView{}}
 	showLesson := lessonErr == nil && !completedToday
 	if showLesson {
-		content, ok := s.byID[lesson.ID]
-		if !ok {
-			return TodayView{}, false, false, fmt.Errorf("lesson %s missing from loaded lessons", lesson.ID)
+		challenge, err := s.db.GetChallenge(ctx, lesson.ChallengeID)
+		if err != nil {
+			return TodayView{}, false, false, fmt.Errorf("loading lesson challenge: %w", err)
 		}
 		if err := s.db.EnsureUserTopic(ctx, database.EnsureUserTopicParams{
 			UserID:  userID,
@@ -142,10 +135,10 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 			return TodayView{}, false, false, fmt.Errorf("introducing lesson topic: %w", err)
 		}
 		view.Lesson = &LessonView{
-			ID:          content.ID,
-			Number:      content.Number,
-			Content:     content.Content,
-			Assignment:  content.Assignment,
+			ID:          lesson.ID,
+			Number:      int(lesson.LessonNumber),
+			Content:     lesson.Content,
+			Assignment:  challenge.Assignment,
 			ChallengeID: lesson.ChallengeID.String(),
 		}
 	}

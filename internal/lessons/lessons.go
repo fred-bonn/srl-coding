@@ -153,6 +153,7 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 		LessonNumber: int32(lesson.Number),
 		TopicID:      topic.ID,
 		ChallengeID:  challenge.ID,
+		Content:      lesson.Content,
 	}); err != nil {
 		return fmt.Errorf("creating lesson %s: %w", lesson.ID, err)
 	}
@@ -160,6 +161,12 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 }
 
 func updateLesson(ctx context.Context, q database.Querier, challengeID uuid.UUID, lesson Lesson) error {
+	if err := q.UpdateLessonContent(ctx, database.UpdateLessonContentParams{
+		ID:      lesson.ID,
+		Content: lesson.Content,
+	}); err != nil {
+		return fmt.Errorf("updating lesson %s: %w", lesson.ID, err)
+	}
 	if err := q.UpdateChallengeContent(ctx, database.UpdateChallengeContentParams{
 		ID:           challengeID,
 		Assignment:   lesson.Assignment,

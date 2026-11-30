@@ -3,7 +3,8 @@ CREATE TABLE lessons (
     id TEXT PRIMARY KEY,
     lesson_number INT NOT NULL UNIQUE,
     topic_id UUID NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
-    challenge_id UUID NOT NULL REFERENCES challenges(id)
+    challenge_id UUID NOT NULL REFERENCES challenges(id),
+    content TEXT NOT NULL
 );
 
 DROP TABLE user_lessons;

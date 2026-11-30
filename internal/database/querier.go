@@ -43,6 +43,7 @@ type Querier interface {
 	SaveAttemptCode(ctx context.Context, arg SaveAttemptCodeParams) (int64, error)
 	SetUserTopicDue(ctx context.Context, arg SetUserTopicDueParams) error
 	UpdateChallengeContent(ctx context.Context, arg UpdateChallengeContentParams) error
+	UpdateLessonContent(ctx context.Context, arg UpdateLessonContentParams) error
 }
 
 var _ Querier = (*Queries)(nil)

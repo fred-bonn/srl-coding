@@ -39,6 +39,7 @@ type Lesson struct {
 	LessonNumber int32
 	TopicID      uuid.UUID
 	ChallengeID  uuid.UUID
+	Content      string
 }
 
 type Topic struct {

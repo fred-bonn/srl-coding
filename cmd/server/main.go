@@ -51,7 +51,7 @@ func main() {
 
 	authSvc := auth.New(queries)
 	picker := challenge.NewPicker(queries, newGenerator())
-	learningSvc := learning.New(queries, srs.Fixed{}, picker, loaded, testUserPredicate(context.Background(), queries))
+	learningSvc := learning.New(queries, srs.Fixed{}, picker, testUserPredicate(context.Background(), queries))
 
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", authSvc.Routes())
