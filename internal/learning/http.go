@@ -16,7 +16,8 @@ func (s *Service) Routes() http.Handler {
 	mux.HandleFunc("GET /today", s.handleToday)
 	mux.HandleFunc("POST /attempts", s.handleStartAttempt)
 	mux.HandleFunc("PUT /attempts/{id}/code", s.handleSaveCode)
-	mux.HandleFunc("POST /attempts/{id}/complete", s.handleCompleteAttempt)
+	mux.HandleFunc("POST /attempts/{id}/run", s.handleRunAttempt)
+	mux.HandleFunc("POST /attempts/{id}/submit", s.handleSubmitAttempt)
 	mux.HandleFunc("POST /lessons/complete", s.handleCompleteLesson)
 	return mux
 }
@@ -30,9 +31,9 @@ type saveCodeRequest struct {
 	Code string `json:"code"`
 }
 
-type completeAttemptRequest struct {
-	Correct         bool  `json:"correct"`
-	DurationSeconds int32 `json:"duration_seconds"`
+type submitRequest struct {
+	Code            string `json:"code"`
+	DurationSeconds int32  `json:"duration_seconds"`
 }
 
 func (s *Service) handleToday(w http.ResponseWriter, r *http.Request) {
@@ -116,20 +117,14 @@ func (s *Service) handleSaveCode(w http.ResponseWriter, r *http.Request) {
 		httpx.RespondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
-	err = s.SaveCode(r.Context(), userID, attemptID, req.Code)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.RespondWithError(w, http.StatusNotFound, err.Error(), nil)
-	case errors.Is(err, ErrAttemptClosed):
-		httpx.RespondWithError(w, http.StatusConflict, err.Error(), nil)
-	case err != nil:
-		httpx.RespondWithError(w, http.StatusInternalServerError, "internal error", err)
-	default:
-		w.WriteHeader(http.StatusNoContent)
+	if err := s.SaveCode(r.Context(), userID, attemptID, req.Code); err != nil {
+		respondAttemptError(w, err)
+		return
 	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Service) handleCompleteAttempt(w http.ResponseWriter, r *http.Request) {
+func (s *Service) handleRunAttempt(w http.ResponseWriter, r *http.Request) {
 	userID, ok := authenticated(w, r)
 	if !ok {
 		return
@@ -139,21 +134,50 @@ func (s *Service) handleCompleteAttempt(w http.ResponseWriter, r *http.Request) 
 		httpx.RespondWithError(w, http.StatusBadRequest, "invalid attempt id", nil)
 		return
 	}
-	var req completeAttemptRequest
+	var req saveCodeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.RespondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
-	err = s.CompleteAttempt(r.Context(), userID, attemptID, req.Correct, req.DurationSeconds)
+	report, err := s.RunAttempt(r.Context(), userID, attemptID, req.Code)
+	if err != nil {
+		respondAttemptError(w, err)
+		return
+	}
+	httpx.RespondWithJSON(w, http.StatusOK, report)
+}
+
+func (s *Service) handleSubmitAttempt(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authenticated(w, r)
+	if !ok {
+		return
+	}
+	attemptID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		httpx.RespondWithError(w, http.StatusBadRequest, "invalid attempt id", nil)
+		return
+	}
+	var req submitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.RespondWithError(w, http.StatusBadRequest, "invalid request body", nil)
+		return
+	}
+	report, err := s.SubmitAttempt(r.Context(), userID, attemptID, req.Code, req.DurationSeconds)
+	if err != nil {
+		respondAttemptError(w, err)
+		return
+	}
+	httpx.RespondWithJSON(w, http.StatusOK, report)
+}
+
+func respondAttemptError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.RespondWithError(w, http.StatusNotFound, err.Error(), nil)
 	case errors.Is(err, ErrAttemptClosed):
 		httpx.RespondWithError(w, http.StatusConflict, err.Error(), nil)
-	case err != nil:
-		httpx.RespondWithError(w, http.StatusInternalServerError, "internal error", err)
 	default:
-		w.WriteHeader(http.StatusNoContent)
+		httpx.RespondWithError(w, http.StatusInternalServerError, "internal error", err)
 	}
 }
 

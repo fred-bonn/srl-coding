@@ -29,9 +29,9 @@ type saveCodeRequest struct {
 	Code string `json:"code"`
 }
 
-type completeRequest struct {
-	Correct         bool  `json:"correct"`
-	DurationSeconds int32 `json:"duration_seconds"`
+type submitRequest struct {
+	Code            string `json:"code"`
+	DurationSeconds int32  `json:"duration_seconds"`
 }
 
 func main() {
@@ -51,8 +51,10 @@ func main() {
 		err = start(os.Args[2:])
 	case "save":
 		err = save(os.Args[2:])
-	case "complete":
-		err = complete(os.Args[2:])
+	case "run":
+		err = runAttempt(os.Args[2:])
+	case "submit":
+		err = submitAttempt(os.Args[2:])
 	case "lesson":
 		err = call(mustToken(), "POST", "/lessons/complete", nil)
 	default:
@@ -74,7 +76,8 @@ commands:
   today
   start -topic <id> | -challenge <id>
   save <attempt_id> <file>
-  complete <attempt_id> [true|false] [duration_seconds]
+  run <attempt_id> <file>
+  submit <attempt_id> <file> [duration_seconds]
   lesson
 
 environment:
@@ -151,17 +154,28 @@ func save(args []string) error {
 	return call(mustToken(), "PUT", "/attempts/"+args[0]+"/code", body)
 }
 
-func complete(args []string) error {
-	if len(args) < 1 {
-		return fmt.Errorf("usage: cli complete <attempt_id> [true|false] [duration_seconds]")
+func runAttempt(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: cli run <attempt_id> <file>")
 	}
-	correct := true
-	if len(args) >= 2 {
-		var err error
-		correct, err = strconv.ParseBool(args[1])
-		if err != nil {
-			return fmt.Errorf("invalid correct value %q", args[1])
-		}
+	code, err := os.ReadFile(args[1])
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(saveCodeRequest{Code: string(code)})
+	if err != nil {
+		return err
+	}
+	return call(mustToken(), "POST", "/attempts/"+args[0]+"/run", body)
+}
+
+func submitAttempt(args []string) error {
+	if len(args) < 2 {
+		return fmt.Errorf("usage: cli submit <attempt_id> <file> [duration_seconds]")
+	}
+	code, err := os.ReadFile(args[1])
+	if err != nil {
+		return err
 	}
 	duration := int32(0)
 	if len(args) >= 3 {
@@ -171,11 +185,11 @@ func complete(args []string) error {
 		}
 		duration = int32(parsed)
 	}
-	body, err := json.Marshal(completeRequest{Correct: correct, DurationSeconds: duration})
+	body, err := json.Marshal(submitRequest{Code: string(code), DurationSeconds: duration})
 	if err != nil {
 		return err
 	}
-	return call(mustToken(), "POST", "/attempts/"+args[0]+"/complete", body)
+	return call(mustToken(), "POST", "/attempts/"+args[0]+"/submit", body)
 }
 
 func call(token, method, path string, body []byte) error {

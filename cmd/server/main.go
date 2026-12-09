@@ -16,6 +16,7 @@ import (
 	"github.com/fred-bonn/srlcode/internal/database"
 	"github.com/fred-bonn/srlcode/internal/learning"
 	"github.com/fred-bonn/srlcode/internal/lessons"
+	"github.com/fred-bonn/srlcode/internal/runner"
 	"github.com/fred-bonn/srlcode/internal/srs"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -51,7 +52,8 @@ func main() {
 
 	authSvc := auth.New(queries)
 	picker := challenge.NewPicker(queries, newGenerator())
-	learningSvc := learning.New(queries, srs.Fixed{}, picker, testUserPredicate(context.Background(), queries))
+	learningSvc := learning.New(queries, srs.Fixed{}, picker, runner.Subprocess{}, testUserPredicate(context.Background(), queries))
+	log.Print("runner: subprocess mode — resource limits only, NOT a security sandbox")
 
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", authSvc.Routes())

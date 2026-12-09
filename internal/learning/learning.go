@@ -16,6 +16,7 @@ import (
 
 	"github.com/fred-bonn/srlcode/internal/challenge"
 	"github.com/fred-bonn/srlcode/internal/database"
+	"github.com/fred-bonn/srlcode/internal/runner"
 	"github.com/fred-bonn/srlcode/internal/srs"
 )
 
@@ -31,6 +32,7 @@ type Service struct {
 	db     database.Querier
 	sched  srs.Scheduler
 	picker *challenge.Picker
+	run    runner.Runner
 	isTest func(uuid.UUID) bool
 	now    func() time.Time
 
@@ -38,8 +40,16 @@ type Service struct {
 	offset map[uuid.UUID]int
 }
 
-func New(db database.Querier, sched srs.Scheduler, picker *challenge.Picker, isTest func(uuid.UUID) bool) *Service {
-	return &Service{db: db, sched: sched, picker: picker, isTest: isTest, now: time.Now, offset: map[uuid.UUID]int{}}
+func New(db database.Querier, sched srs.Scheduler, picker *challenge.Picker, run runner.Runner, isTest func(uuid.UUID) bool) *Service {
+	return &Service{
+		db:     db,
+		sched:  sched,
+		picker: picker,
+		run:    run,
+		isTest: isTest,
+		now:    time.Now,
+		offset: map[uuid.UUID]int{},
+	}
 }
 
 type LessonView struct {
@@ -314,14 +324,28 @@ func (s *Service) attemptView(ctx context.Context, attempt database.UserReview) 
 	}, nil
 }
 
-func (s *Service) SaveCode(ctx context.Context, userID, attemptID uuid.UUID, code string) error {
+func (s *Service) openAttempt(ctx context.Context, userID, attemptID uuid.UUID) (database.UserReview, error) {
 	attempt, err := s.db.GetAttempt(ctx, attemptID)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && attempt.UserID != userID) {
-		return ErrNotFound
+		return database.UserReview{}, ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("loading attempt: %w", err)
+		return database.UserReview{}, fmt.Errorf("loading attempt: %w", err)
 	}
+	if attempt.Correct.Valid {
+		return database.UserReview{}, ErrAttemptClosed
+	}
+	return attempt, nil
+}
+
+func (s *Service) SaveCode(ctx context.Context, userID, attemptID uuid.UUID, code string) error {
+	if _, err := s.openAttempt(ctx, userID, attemptID); err != nil {
+		return err
+	}
+	return s.saveCode(ctx, attemptID, code)
+}
+
+func (s *Service) saveCode(ctx context.Context, attemptID uuid.UUID, code string) error {
 	rows, err := s.db.SaveAttemptCode(ctx, database.SaveAttemptCodeParams{ID: attemptID, Code: code})
 	if err != nil {
 		return fmt.Errorf("saving code: %w", err)
@@ -332,29 +356,75 @@ func (s *Service) SaveCode(ctx context.Context, userID, attemptID uuid.UUID, cod
 	return nil
 }
 
-func (s *Service) CompleteAttempt(ctx context.Context, userID, attemptID uuid.UUID, correct bool, durationSeconds int32) error {
-	attempt, err := s.db.GetAttempt(ctx, attemptID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && attempt.UserID != userID) {
-		return ErrNotFound
-	}
+type RunReport struct {
+	Passed  bool   `json:"passed"`
+	Output  string `json:"output"`
+	Timeout bool   `json:"timeout"`
+}
+
+type SubmitReport struct {
+	RunReport
+	SolutionCode string `json:"solution_code"`
+}
+
+// RunAttempt executes code against the challenge's private tests and
+// reports the result as debug feedback. The attempt stays open.
+func (s *Service) RunAttempt(ctx context.Context, userID, attemptID uuid.UUID, code string) (RunReport, error) {
+	attempt, err := s.openAttempt(ctx, userID, attemptID)
 	if err != nil {
-		return fmt.Errorf("loading attempt: %w", err)
+		return RunReport{}, err
+	}
+	challenge, err := s.db.GetChallenge(ctx, attempt.ChallengeID)
+	if err != nil {
+		return RunReport{}, fmt.Errorf("loading challenge: %w", err)
+	}
+	if err := s.saveCode(ctx, attemptID, code); err != nil {
+		return RunReport{}, err
+	}
+	result, err := s.run.Run(ctx, code, challenge.TestCode)
+	if err != nil {
+		return RunReport{}, fmt.Errorf("running tests: %w", err)
+	}
+	return RunReport(result), nil
+}
+
+// SubmitAttempt executes code against the challenge's private tests and
+// finishes the attempt accordingly: correct is derived from the test
+// result, the topic is rescheduled, and the solution code is revealed.
+func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID, code string, durationSeconds int32) (SubmitReport, error) {
+	attempt, err := s.openAttempt(ctx, userID, attemptID)
+	if err != nil {
+		return SubmitReport{}, err
+	}
+	challenge, err := s.db.GetChallenge(ctx, attempt.ChallengeID)
+	if err != nil {
+		return SubmitReport{}, fmt.Errorf("loading challenge: %w", err)
+	}
+	if err := s.saveCode(ctx, attemptID, code); err != nil {
+		return SubmitReport{}, err
+	}
+	result, err := s.run.Run(ctx, code, challenge.TestCode)
+	if err != nil {
+		return SubmitReport{}, fmt.Errorf("running tests: %w", err)
 	}
 
 	now := s.userNow(userID)
 	rows, err := s.db.CompleteAttempt(ctx, database.CompleteAttemptParams{
 		ID:              attemptID,
-		Correct:         sql.NullBool{Bool: correct, Valid: true},
+		Correct:         sql.NullBool{Bool: result.Passed, Valid: true},
 		DurationSeconds: sql.NullInt32{Int32: durationSeconds, Valid: true},
 		CompletedAt:     sql.NullTime{Time: now, Valid: true},
 	})
 	if err != nil {
-		return fmt.Errorf("completing attempt: %w", err)
+		return SubmitReport{}, fmt.Errorf("completing attempt: %w", err)
 	}
 	if rows == 0 {
-		return ErrAttemptClosed
+		return SubmitReport{}, ErrAttemptClosed
 	}
-	return s.scheduleTopics(ctx, userID, attempt.ChallengeID, now)
+	if err := s.scheduleTopics(ctx, userID, attempt.ChallengeID, now); err != nil {
+		return SubmitReport{}, err
+	}
+	return SubmitReport{RunReport: RunReport(result), SolutionCode: challenge.SolutionCode}, nil
 }
 
 func (s *Service) scheduleTopics(ctx context.Context, userID, challengeID uuid.UUID, now time.Time) error {

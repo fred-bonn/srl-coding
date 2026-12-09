@@ -11,6 +11,7 @@ import (
 	"github.com/fred-bonn/srlcode/internal/challenge"
 	"github.com/fred-bonn/srlcode/internal/challengegen"
 	"github.com/fred-bonn/srlcode/internal/database"
+	"github.com/fred-bonn/srlcode/internal/runner"
 	"github.com/fred-bonn/srlcode/internal/srs"
 	"github.com/fred-bonn/srlcode/internal/testdb"
 )
@@ -22,6 +23,13 @@ type fixture struct {
 	topicIDs    []uuid.UUID
 	challengeOf map[uuid.UUID]uuid.UUID // topic → intro challenge
 	clock       time.Time
+	run         *fakeRunner
+}
+
+type fakeRunner struct{ pass bool }
+
+func (f *fakeRunner) Run(ctx context.Context, code, testCode string) (runner.Result, error) {
+	return runner.Result{Passed: f.pass, Output: "fake test output"}, nil
 }
 
 func newFixture(t *testing.T, isTest bool) *fixture {
@@ -78,8 +86,9 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 		topicIDs:    topicIDs,
 		challengeOf: challengeOf,
 		clock:       time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC),
+		run:         &fakeRunner{pass: true},
 	}
-	f.svc = New(db, srs.Fixed{}, challenge.NewPicker(db, nil), func(id uuid.UUID) bool { return isTest })
+	f.svc = New(db, srs.Fixed{}, challenge.NewPicker(db, nil), f.run, func(id uuid.UUID) bool { return isTest })
 	f.svc.now = func() time.Time { return f.clock }
 	return f
 }
@@ -109,8 +118,8 @@ func (f *fixture) doDay(t *testing.T) {
 			if err != nil {
 				t.Fatalf("starting attempt for %s: %v", item.Name, err)
 			}
-			if err := f.svc.CompleteAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), true, 60); err != nil {
-				t.Fatalf("completing attempt for %s: %v", item.Name, err)
+			if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60); err != nil {
+				t.Fatalf("submitting attempt for %s: %v", item.Name, err)
 			}
 		}
 		view = f.view(t)
@@ -292,7 +301,7 @@ func TestSaveCodeAndResume(t *testing.T) {
 	}
 }
 
-func TestCompleteAttemptTwice(t *testing.T) {
+func TestRunAttemptSavesCodeAndReports(t *testing.T) {
 	f := newFixture(t, false)
 	ctx := context.Background()
 	view := f.view(t)
@@ -302,12 +311,107 @@ func TestCompleteAttemptTwice(t *testing.T) {
 		t.Fatalf("starting attempt: %v", err)
 	}
 	id := uuid.MustParse(attempt.ID)
-	if err := f.svc.CompleteAttempt(ctx, f.user.ID, id, true, 60); err != nil {
-		t.Fatalf("first complete: %v", err)
+
+	report, err := f.svc.RunAttempt(ctx, f.user.ID, id, "print('wip')")
+	if err != nil {
+		t.Fatalf("running attempt: %v", err)
 	}
-	err = f.svc.CompleteAttempt(ctx, f.user.ID, id, true, 60)
+	if !report.Passed || report.Output != "fake test output" {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+
+	saved, err := f.db.GetAttempt(ctx, id)
+	if err != nil {
+		t.Fatalf("loading attempt: %v", err)
+	}
+	if saved.Code != "print('wip')" {
+		t.Fatalf("run should persist the shipped code, got %q", saved.Code)
+	}
+	if saved.Correct.Valid {
+		t.Fatal("run must not complete the attempt")
+	}
+}
+
+func TestSubmitAttemptRevealsSolution(t *testing.T) {
+	f := newFixture(t, false)
+	ctx := context.Background()
+	view := f.view(t)
+
+	attempt, err := f.svc.StartAttempt(ctx, f.user.ID, uuid.MustParse(view.Lesson.ChallengeID))
+	if err != nil {
+		t.Fatalf("starting attempt: %v", err)
+	}
+	report, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60)
+	if err != nil {
+		t.Fatalf("submitting attempt: %v", err)
+	}
+	if !report.Passed {
+		t.Fatalf("expected pass: %+v", report)
+	}
+	if report.SolutionCode != "solution" {
+		t.Fatalf("expected the solution code, got %q", report.SolutionCode)
+	}
+}
+
+func TestSubmitAttemptFailureRecordsIncorrect(t *testing.T) {
+	f := newFixture(t, false)
+	f.run.pass = false
+	ctx := context.Background()
+	view := f.view(t)
+
+	attempt, err := f.svc.StartAttempt(ctx, f.user.ID, uuid.MustParse(view.Lesson.ChallengeID))
+	if err != nil {
+		t.Fatalf("starting attempt: %v", err)
+	}
+	id := uuid.MustParse(attempt.ID)
+	report, err := f.svc.SubmitAttempt(ctx, f.user.ID, id, "wrong", 30)
+	if err != nil {
+		t.Fatalf("submitting attempt: %v", err)
+	}
+	if report.Passed {
+		t.Fatal("expected fail")
+	}
+
+	saved, err := f.db.GetAttempt(ctx, id)
+	if err != nil {
+		t.Fatalf("loading attempt: %v", err)
+	}
+	if !saved.Correct.Valid || saved.Correct.Bool {
+		t.Fatalf("expected correct=false recorded, got %+v", saved.Correct)
+	}
+
+	// A failed review resets the fixed ladder: due tomorrow.
+	var due time.Time
+	for _, ut := range f.db.UserTopics {
+		if ut.TopicID == f.topicIDs[0] {
+			due = ut.DueAt
+		}
+	}
+	if !due.Equal(f.clock.Add(24 * time.Hour)) {
+		t.Fatalf("topic due at %v, want %v", due, f.clock.Add(24*time.Hour))
+	}
+}
+
+func TestSubmitAttemptTwice(t *testing.T) {
+	f := newFixture(t, false)
+	ctx := context.Background()
+	view := f.view(t)
+
+	attempt, err := f.svc.StartAttempt(ctx, f.user.ID, uuid.MustParse(view.Lesson.ChallengeID))
+	if err != nil {
+		t.Fatalf("starting attempt: %v", err)
+	}
+	id := uuid.MustParse(attempt.ID)
+	if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, id, "solution", 60); err != nil {
+		t.Fatalf("first submit: %v", err)
+	}
+	_, err = f.svc.SubmitAttempt(ctx, f.user.ID, id, "solution", 60)
 	if !errors.Is(err, ErrAttemptClosed) {
-		t.Fatalf("second complete = %v, want ErrAttemptClosed", err)
+		t.Fatalf("second submit = %v, want ErrAttemptClosed", err)
+	}
+	_, err = f.svc.RunAttempt(ctx, f.user.ID, id, "solution")
+	if !errors.Is(err, ErrAttemptClosed) {
+		t.Fatalf("run after submit = %v, want ErrAttemptClosed", err)
 	}
 }
 
@@ -329,9 +433,13 @@ func TestAttemptOwnership(t *testing.T) {
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("foreign save = %v, want ErrNotFound", err)
 	}
-	err = f.svc.CompleteAttempt(ctx, other.ID, uuid.MustParse(attempt.ID), true, 60)
+	_, err = f.svc.RunAttempt(ctx, other.ID, uuid.MustParse(attempt.ID), "print('hi')")
 	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("foreign complete = %v, want ErrNotFound", err)
+		t.Fatalf("foreign run = %v, want ErrNotFound", err)
+	}
+	_, err = f.svc.SubmitAttempt(ctx, other.ID, uuid.MustParse(attempt.ID), "print('hi')", 60)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("foreign submit = %v, want ErrNotFound", err)
 	}
 }
 
