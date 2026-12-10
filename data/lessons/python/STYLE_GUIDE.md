@@ -114,12 +114,11 @@ Applies to the code the learner sees: `starter_code.py`, `solution_code.py`, and
 ```python
 # Good
 def foo(x: int) -> str:
+    y: float = 0.0
     return ""
-
-
-total: float = 0  # the value 0 would read as an integer
 
 # Bad
 def foo(x):
+    y = 0.0
     return ""
 ```
