@@ -4,6 +4,8 @@ package runner
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Result struct {
@@ -13,5 +15,5 @@ type Result struct {
 }
 
 type Runner interface {
-	Run(ctx context.Context, code, testCode string) (Result, error)
+	Run(ctx context.Context, userID uuid.UUID, code, testCode string) (Result, error)
 }

@@ -28,7 +28,7 @@ type fixture struct {
 
 type fakeRunner struct{ pass bool }
 
-func (f *fakeRunner) Run(ctx context.Context, code, testCode string) (runner.Result, error) {
+func (f *fakeRunner) Run(ctx context.Context, userID uuid.UUID, code, testCode string) (runner.Result, error) {
 	return runner.Result{Passed: f.pass, Output: "fake test output"}, nil
 }
 

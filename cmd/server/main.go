@@ -52,8 +52,15 @@ func main() {
 
 	authSvc := auth.New(queries)
 	picker := challenge.NewPicker(queries, newGenerator())
-	learningSvc := learning.New(queries, srs.Fixed{}, picker, runner.Subprocess{}, testUserPredicate(context.Background(), queries))
-	log.Print("runner: subprocess mode — resource limits only, NOT a security sandbox")
+	var run runner.Runner
+	if err := runner.EnsureImage(context.Background()); err != nil {
+		log.Printf("runner: docker unavailable (%v); falling back to the UNSANDBOXED subprocess runner", err)
+		run = runner.Subprocess{}
+	} else {
+		run = runner.Docker{}
+		log.Print("runner: docker sandbox, concurrency capped globally and per user")
+	}
+	learningSvc := learning.New(queries, srs.Fixed{}, picker, runner.NewThrottle(0, 0, run), testUserPredicate(context.Background(), queries))
 
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", authSvc.Routes())

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"syscall"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -27,7 +29,7 @@ type Subprocess struct {
 
 var _ Runner = Subprocess{}
 
-func (s Subprocess) Run(ctx context.Context, code, testCode string) (Result, error) {
+func (s Subprocess) Run(ctx context.Context, userID uuid.UUID, code, testCode string) (Result, error) {
 	if s.Timeout == 0 {
 		s.Timeout = defaultTimeout
 	}

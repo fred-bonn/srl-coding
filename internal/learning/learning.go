@@ -381,7 +381,7 @@ func (s *Service) RunAttempt(ctx context.Context, userID, attemptID uuid.UUID, c
 	if err := s.saveCode(ctx, attemptID, code); err != nil {
 		return RunReport{}, err
 	}
-	result, err := s.run.Run(ctx, code, challenge.TestCode)
+	result, err := s.run.Run(ctx, userID, code, challenge.TestCode)
 	if err != nil {
 		return RunReport{}, fmt.Errorf("running tests: %w", err)
 	}
@@ -403,7 +403,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID
 	if err := s.saveCode(ctx, attemptID, code); err != nil {
 		return SubmitReport{}, err
 	}
-	result, err := s.run.Run(ctx, code, challenge.TestCode)
+	result, err := s.run.Run(ctx, userID, code, challenge.TestCode)
 	if err != nil {
 		return SubmitReport{}, fmt.Errorf("running tests: %w", err)
 	}

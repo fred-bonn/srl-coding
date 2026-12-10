@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const passingTest = `import subprocess
@@ -18,7 +20,7 @@ def test_output():
 
 func TestSubprocessPass(t *testing.T) {
 	result, err := Subprocess{Timeout: 30 * time.Second}.Run(
-		context.Background(),
+		context.Background(), uuid.Nil,
 		`print("hello")`,
 		passingTest,
 	)
@@ -32,7 +34,7 @@ func TestSubprocessPass(t *testing.T) {
 
 func TestSubprocessFail(t *testing.T) {
 	result, err := Subprocess{Timeout: 30 * time.Second}.Run(
-		context.Background(),
+		context.Background(), uuid.Nil,
 		`print("goodbye")`,
 		passingTest,
 	)
@@ -49,7 +51,7 @@ func TestSubprocessFail(t *testing.T) {
 
 func TestSubprocessTimeout(t *testing.T) {
 	result, err := Subprocess{Timeout: 3 * time.Second}.Run(
-		context.Background(),
+		context.Background(), uuid.Nil,
 		`while True:
     pass`,
 		passingTest,
