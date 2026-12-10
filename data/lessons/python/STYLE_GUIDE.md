@@ -79,7 +79,7 @@ from main import hello_world
 
 - Test inputs live in a module-level `test_cases` list of tuples; use `@pytest.mark.parametrize` over them. A function without parameters gets a plain test function instead.
 - Additional edge cases go in a `validation_cases` list built with `pytest.param(..., marks=pytest.mark.validate)` and are concatenated onto `test_cases` in the parametrize call.
-- Withheld validation inputs are what enforce restrictions like "use the parameter": a hardcoded answer passes the visible cases and fails on submit.
+- Validation inputs are what enforce restrictions like "use the parameter": a hardcoded answer fails its validation case on the learner's first run, with a diagnostic.
 - Tests may capture stdout with pytest's `capsys` fixture when the assignment is about printing.
 - Assert exactly when the format itself is the assignment (lesson 013); otherwise stay lenient: lowercase the result and check that the required words and inputs appear in it (lessons 001, 011, 012).
 

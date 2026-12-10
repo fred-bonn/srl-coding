@@ -21,13 +21,14 @@ Humans
 ## Submission
 
 While working on a solution we can run our code as often as we like.
-Running executes our program and checks it against some of the lesson's tests, so we get feedback while we work. Runs cost nothing.
+Running executes our program and checks it against the lesson's tests, so we get feedback while we work. Runs cost nothing.
 
-When we submit a solution to an assignment our code is checked against all of the lesson's tests, including tests that were withheld from our runs.
+The tests themselves stay private: we never see the code we are checked against, only its report.
 Each test compares what our program actually did with what was expected.
 Afterward we get a report back, listing each test as passed or failed.
 For every failed test it also reports what the expected result was and what our code produced instead.
 
+When we submit, the same tests run again, but the result counts: the submission is graded, the assignment is finished, and we get to see a reference solution to compare our own against.
 Running and submitting are not the same thing: running is practice, submitting is turning our homework in for grading.
 We can run as much as we need, and submit when we are confident in our solution.
 
