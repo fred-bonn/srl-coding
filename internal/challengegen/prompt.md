@@ -25,9 +25,9 @@ of the example outputs:
   comments.
 - `test_code` (string): a pytest suite importing from `main`, split into
   `test_cases` (2-3 short, typical free checks) and `validation_cases`
-  (exactly 2, at least one an edge case). A free run deselects the
-  `validate`-marked cases; a validation run includes them and decides when
-  the topic is reviewed. Cover expected exceptions in a separate free test
+  (exactly 2, at least one an edge case). Both kinds run on every free
+  run and every submission; the submission decides when the topic is
+  reviewed. Cover expected exceptions in a separate free test
   with `pytest.raises`, and printing functions with `capsys` using soft,
   case-insensitive containment checks instead of exact matches. It may
   only rely on `pytest`, the Python standard library, and `main`.

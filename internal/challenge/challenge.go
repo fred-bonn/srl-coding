@@ -55,7 +55,19 @@ func (p *Picker) generate(ctx context.Context, topicID uuid.UUID) (uuid.UUID, er
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("loading topic: %w", err)
 	}
-	generated, err := p.gen.GenerateChallenge(ctx, topic.Name)
+	existing, err := p.db.ListChallengesForTopic(ctx, topicID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("listing challenges: %w", err)
+	}
+	// Most recent first, capped so the prompt stays small.
+	avoid := make([]string, 0, len(existing))
+	for i, challenge := range existing {
+		if i >= 8 {
+			break
+		}
+		avoid = append(avoid, challenge.Assignment)
+	}
+	generated, err := p.gen.GenerateChallenge(ctx, topic.Name, avoid)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("generating challenge: %w", err)
 	}

@@ -392,6 +392,9 @@ func (d *DB) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]d
 		}
 		challenges = append(challenges, d.Challenges[challengeID])
 	}
+	sort.Slice(challenges, func(i, j int) bool {
+		return challenges[i].CreatedAt.After(challenges[j].CreatedAt)
+	})
 	return challenges, nil
 }
 

@@ -24,5 +24,7 @@ func (c Challenge) valid() bool {
 }
 
 type Generator interface {
-	GenerateChallenge(ctx context.Context, topic string) (Challenge, error)
+	// GenerateChallenge produces a challenge for the topic, distinct
+	// from every assignment in existing.
+	GenerateChallenge(ctx context.Context, topic string, existing []string) (Challenge, error)
 }

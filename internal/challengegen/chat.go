@@ -21,8 +21,8 @@ type chatGenerator struct {
 	requireParams bool
 }
 
-func (g chatGenerator) GenerateChallenge(ctx context.Context, topic string) (Challenge, error) {
-	prompt, err := buildPrompt(topic)
+func (g chatGenerator) GenerateChallenge(ctx context.Context, topic string, existing []string) (Challenge, error) {
+	prompt, err := buildPrompt(topic, existing)
 	if err != nil {
 		return Challenge{}, err
 	}
@@ -76,7 +76,7 @@ var promptTemplate string
 //go:embed samples/*.json
 var samplesFS embed.FS
 
-func buildPrompt(topic string) (string, error) {
+func buildPrompt(topic string, existing []string) (string, error) {
 	_, template, ok := strings.Cut(promptTemplate, "\n---\n")
 	if !ok {
 		return "", errors.New("prompt.md is missing the --- separator before the template")
@@ -84,6 +84,13 @@ func buildPrompt(topic string) (string, error) {
 
 	var b strings.Builder
 	b.WriteString(strings.Replace(template, "{TOPIC}", topic, 1))
+	if len(existing) > 0 {
+		b.WriteString("\n\nExisting challenges for this topic: produce one clearly distinct from every one of them, never reusing their scenario, names, or input data.\n")
+		for _, assignment := range existing {
+			b.WriteString("\n- ")
+			b.WriteString(assignment)
+		}
+	}
 	b.WriteString("\n\nExample outputs:\n")
 
 	entries, err := samplesFS.ReadDir("samples")

@@ -46,7 +46,7 @@ func TestBuildPrompt(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			prompt, err := buildPrompt(tt.topic)
+			prompt, err := buildPrompt(tt.topic, nil)
 			if err != nil {
 				t.Fatalf("buildPrompt() error: %v", err)
 			}
@@ -73,6 +73,21 @@ func TestBuildPrompt(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestBuildPromptExisting(t *testing.T) {
+	prompt, err := buildPrompt("loops", []string{"FizzBuzz on a range", "Sum a list of prices"})
+	if err != nil {
+		t.Fatalf("buildPrompt() error: %v", err)
+	}
+	for _, existing := range []string{"FizzBuzz on a range", "Sum a list of prices"} {
+		if !strings.Contains(prompt, existing) {
+			t.Errorf("prompt is missing existing challenge %q", existing)
+		}
+	}
+	if !strings.Contains(prompt, "Existing challenges for this topic") {
+		t.Error("prompt is missing the existing-challenges instruction")
 	}
 }
 
@@ -150,7 +165,7 @@ func TestGenerateChallenge(t *testing.T) {
 			defer srv.Close()
 
 			g := chatGenerator{name: "test", url: srv.URL, model: "test-model", apiKey: "test-key"}
-			got, err := g.GenerateChallenge(t.Context(), "loops")
+			got, err := g.GenerateChallenge(t.Context(), "loops", nil)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected an error")
@@ -228,7 +243,7 @@ func TestGenerateChallengeRequireParams(t *testing.T) {
 			defer srv.Close()
 
 			g := chatGenerator{name: "test", url: srv.URL, model: "test-model", apiKey: "test-key", requireParams: tt.requireParams}
-			_, _ = g.GenerateChallenge(t.Context(), "loops")
+			_, _ = g.GenerateChallenge(t.Context(), "loops", nil)
 
 			var req chatRequest
 			if err := json.Unmarshal(gotBody, &req); err != nil {
@@ -254,7 +269,7 @@ func TestGenerateChallengePropagatesCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	g := chatGenerator{name: "test", url: srv.URL, model: "test-model", apiKey: "test-key"}
-	if _, err := g.GenerateChallenge(ctx, "loops"); err == nil {
+	if _, err := g.GenerateChallenge(ctx, "loops", nil); err == nil {
 		t.Fatal("expected an error")
 	}
 }

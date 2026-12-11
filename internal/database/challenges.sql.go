@@ -78,6 +78,7 @@ const listChallengesForTopic = `-- name: ListChallengesForTopic :many
 SELECT c.id, c.created_at, c.updated_at, c.assignment, c.start_code, c.test_code, c.solution_code, c.difficulty FROM challenges c
 JOIN challenge_topics ct ON ct.challenge_id = c.id
 WHERE ct.topic_id = $1
+ORDER BY c.created_at DESC
 `
 
 func (q *Queries) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]Challenge, error) {

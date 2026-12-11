@@ -520,7 +520,7 @@ func TestTopicAttemptReusesSeenChallengeWithoutGenerator(t *testing.T) {
 
 type fakeGenerator struct{}
 
-func (fakeGenerator) GenerateChallenge(ctx context.Context, topic string) (challengegen.Challenge, error) {
+func (fakeGenerator) GenerateChallenge(ctx context.Context, topic string, existing []string) (challengegen.Challenge, error) {
 	return challengegen.Challenge{
 		Assignment:   "generated " + topic,
 		StartCode:    "start",

@@ -26,7 +26,8 @@ WHERE id = $1;
 -- name: ListChallengesForTopic :many
 SELECT c.* FROM challenges c
 JOIN challenge_topics ct ON ct.challenge_id = c.id
-WHERE ct.topic_id = $1;
+WHERE ct.topic_id = $1
+ORDER BY c.created_at DESC;
 
 -- name: ListUnseenChallengesForTopic :many
 SELECT c.* FROM challenges c
