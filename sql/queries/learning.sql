@@ -57,6 +57,10 @@ WHERE r.user_id = $1 AND ct.topic_id = $2 AND r.correct IS NULL
 ORDER BY r.started_at
 LIMIT 1;
 
+-- name: IncrementAttemptRuns :execrows
+UPDATE user_reviews SET run_count = run_count + 1
+WHERE id = $1 AND correct IS NULL;
+
 -- name: HasCompletedLessonToday :one
 SELECT EXISTS (
     SELECT 1 FROM user_lessons

@@ -330,6 +330,9 @@ func TestRunAttemptSavesCodeAndReports(t *testing.T) {
 	if saved.Correct.Valid {
 		t.Fatal("run must not complete the attempt")
 	}
+	if saved.RunCount != 1 {
+		t.Fatalf("run should be counted, got %d", saved.RunCount)
+	}
 }
 
 func TestSubmitAttemptRevealsSolution(t *testing.T) {
@@ -341,7 +344,11 @@ func TestSubmitAttemptRevealsSolution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("starting attempt: %v", err)
 	}
-	report, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60)
+	id := uuid.MustParse(attempt.ID)
+	if _, err := f.svc.RunAttempt(ctx, f.user.ID, id, "solution"); err != nil {
+		t.Fatalf("running attempt: %v", err)
+	}
+	report, err := f.svc.SubmitAttempt(ctx, f.user.ID, id, "solution", 60)
 	if err != nil {
 		t.Fatalf("submitting attempt: %v", err)
 	}
@@ -350,6 +357,14 @@ func TestSubmitAttemptRevealsSolution(t *testing.T) {
 	}
 	if report.SolutionCode != "solution" {
 		t.Fatalf("expected the solution code, got %q", report.SolutionCode)
+	}
+
+	saved, err := f.db.GetAttempt(ctx, id)
+	if err != nil {
+		t.Fatalf("loading attempt: %v", err)
+	}
+	if saved.RunCount != 1 {
+		t.Fatalf("submit must not count as a run, got %d", saved.RunCount)
 	}
 }
 

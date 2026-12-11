@@ -34,6 +34,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserBySessionToken(ctx context.Context, token string) (User, error)
 	HasCompletedLessonToday(ctx context.Context, arg HasCompletedLessonTodayParams) (bool, error)
+	IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, error)
 	ListChallengeTopics(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error)
 	ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]Challenge, error)
 	ListCompletedTopicReviews(ctx context.Context, arg ListCompletedTopicReviewsParams) ([]ListCompletedTopicReviewsRow, error)

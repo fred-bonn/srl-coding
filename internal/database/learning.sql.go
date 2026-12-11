@@ -56,7 +56,7 @@ func (q *Queries) CompleteLesson(ctx context.Context, arg CompleteLessonParams) 
 
 const createAttempt = `-- name: CreateAttempt :one
 INSERT INTO user_reviews (user_id, challenge_id, code, started_at) VALUES ($1, $2, $3, $4)
-RETURNING id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at
+RETURNING id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at, run_count
 `
 
 type CreateAttemptParams struct {
@@ -83,6 +83,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (U
 		&i.DurationSeconds,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.RunCount,
 	)
 	return i, err
 }
@@ -104,7 +105,7 @@ func (q *Queries) EnsureUserTopic(ctx context.Context, arg EnsureUserTopicParams
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at FROM user_reviews WHERE id = $1
+SELECT id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at, run_count FROM user_reviews WHERE id = $1
 `
 
 func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (UserReview, error) {
@@ -119,12 +120,13 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (UserReview, err
 		&i.DurationSeconds,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.RunCount,
 	)
 	return i, err
 }
 
 const getOpenAttemptByChallenge = `-- name: GetOpenAttemptByChallenge :one
-SELECT id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at FROM user_reviews
+SELECT id, user_id, challenge_id, code, correct, duration_seconds, started_at, completed_at, run_count FROM user_reviews
 WHERE user_id = $1 AND challenge_id = $2 AND correct IS NULL
 ORDER BY started_at
 LIMIT 1
@@ -147,12 +149,13 @@ func (q *Queries) GetOpenAttemptByChallenge(ctx context.Context, arg GetOpenAtte
 		&i.DurationSeconds,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.RunCount,
 	)
 	return i, err
 }
 
 const getOpenAttemptByTopic = `-- name: GetOpenAttemptByTopic :one
-SELECT r.id, r.user_id, r.challenge_id, r.code, r.correct, r.duration_seconds, r.started_at, r.completed_at FROM user_reviews r
+SELECT r.id, r.user_id, r.challenge_id, r.code, r.correct, r.duration_seconds, r.started_at, r.completed_at, r.run_count FROM user_reviews r
 JOIN challenge_topics ct ON ct.challenge_id = r.challenge_id
 WHERE r.user_id = $1 AND ct.topic_id = $2 AND r.correct IS NULL
 ORDER BY r.started_at
@@ -176,6 +179,7 @@ func (q *Queries) GetOpenAttemptByTopic(ctx context.Context, arg GetOpenAttemptB
 		&i.DurationSeconds,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.RunCount,
 	)
 	return i, err
 }
@@ -197,6 +201,19 @@ func (q *Queries) HasCompletedLessonToday(ctx context.Context, arg HasCompletedL
 	var completed bool
 	err := row.Scan(&completed)
 	return completed, err
+}
+
+const incrementAttemptRuns = `-- name: IncrementAttemptRuns :execrows
+UPDATE user_reviews SET run_count = run_count + 1
+WHERE id = $1 AND correct IS NULL
+`
+
+func (q *Queries) IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, incrementAttemptRuns, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const listCompletedTopicReviews = `-- name: ListCompletedTopicReviews :many

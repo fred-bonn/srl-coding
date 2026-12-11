@@ -435,6 +435,16 @@ func (d *DB) GetOpenAttemptByTopic(ctx context.Context, arg database.GetOpenAtte
 	return open, nil
 }
 
+func (d *DB) IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, error) {
+	attempt, ok := d.Attempts[id]
+	if !ok || attempt.Correct.Valid {
+		return 0, nil
+	}
+	attempt.RunCount++
+	d.Attempts[id] = attempt
+	return 1, nil
+}
+
 func (d *DB) hasCompletedLesson(userID uuid.UUID, lessonID string) bool {
 	for _, ul := range d.UserLessons {
 		if ul.UserID == userID && ul.LessonID == lessonID {

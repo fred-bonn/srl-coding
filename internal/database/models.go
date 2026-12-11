@@ -72,6 +72,7 @@ type UserReview struct {
 	DurationSeconds sql.NullInt32
 	StartedAt       time.Time
 	CompletedAt     sql.NullTime
+	RunCount        int32
 }
 
 type UserTopic struct {

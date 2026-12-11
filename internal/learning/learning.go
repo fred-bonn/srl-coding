@@ -385,6 +385,13 @@ func (s *Service) RunAttempt(ctx context.Context, userID, attemptID uuid.UUID, c
 	if err != nil {
 		return RunReport{}, fmt.Errorf("running tests: %w", err)
 	}
+	rows, err := s.db.IncrementAttemptRuns(ctx, attemptID)
+	if err != nil {
+		return RunReport{}, fmt.Errorf("recording run: %w", err)
+	}
+	if rows == 0 {
+		return RunReport{}, ErrAttemptClosed
+	}
 	return RunReport(result), nil
 }
 
