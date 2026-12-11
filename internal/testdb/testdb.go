@@ -448,6 +448,60 @@ func (d *DB) IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, err
 	return 1, nil
 }
 
+func (d *DB) ListChallengeStatsForTopic(ctx context.Context, topicID uuid.UUID) ([]database.ListChallengeStatsForTopicRow, error) {
+	var stats []database.ListChallengeStatsForTopicRow
+	for challengeID := range d.TopicLinks {
+		if !d.challengeHasTopic(challengeID, topicID) {
+			continue
+		}
+		attempts, passRate := d.challengeStats(challengeID)
+		stats = append(stats, database.ListChallengeStatsForTopicRow{
+			ID:       challengeID,
+			Attempts: int32(attempts),
+			PassRate: passRate,
+		})
+	}
+	return stats, nil
+}
+
+func (d *DB) challengeStats(challengeID uuid.UUID) (attempts int, passRate float64) {
+	var passed int
+	for _, attempt := range d.Attempts {
+		if attempt.ChallengeID != challengeID || !attempt.Correct.Valid {
+			continue
+		}
+		attempts++
+		if attempt.Correct.Bool {
+			passed++
+		}
+	}
+	if attempts > 0 {
+		passRate = float64(passed) / float64(attempts)
+	}
+	return attempts, passRate
+}
+
+func (d *DB) GetUserAttemptStats(ctx context.Context, userID uuid.UUID) (database.GetUserAttemptStatsRow, error) {
+	var attempts int
+	var total float64
+	for _, attempt := range d.Attempts {
+		if attempt.UserID != userID || !attempt.Correct.Valid {
+			continue
+		}
+		challenge, ok := d.Challenges[attempt.ChallengeID]
+		if !ok {
+			continue
+		}
+		attempts++
+		total += float64(challenge.Difficulty)
+	}
+	row := database.GetUserAttemptStatsRow{Attempts: int32(attempts)}
+	if attempts > 0 {
+		row.AvgDifficulty = total / float64(attempts)
+	}
+	return row, nil
+}
+
 func (d *DB) hasCompletedLesson(userID uuid.UUID, lessonID string) bool {
 	for _, ul := range d.UserLessons {
 		if ul.UserID == userID && ul.LessonID == lessonID {

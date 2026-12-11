@@ -184,6 +184,26 @@ func (q *Queries) GetOpenAttemptByTopic(ctx context.Context, arg GetOpenAttemptB
 	return i, err
 }
 
+const getUserAttemptStats = `-- name: GetUserAttemptStats :one
+SELECT COUNT(r.id)::INT AS attempts,
+       COALESCE(AVG(c.difficulty), 0)::FLOAT AS avg_difficulty
+FROM user_reviews r
+JOIN challenges c ON c.id = r.challenge_id
+WHERE r.user_id = $1 AND r.correct IS NOT NULL
+`
+
+type GetUserAttemptStatsRow struct {
+	Attempts      int32
+	AvgDifficulty float64
+}
+
+func (q *Queries) GetUserAttemptStats(ctx context.Context, userID uuid.UUID) (GetUserAttemptStatsRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserAttemptStats, userID)
+	var i GetUserAttemptStatsRow
+	err := row.Scan(&i.Attempts, &i.AvgDifficulty)
+	return i, err
+}
+
 const hasCompletedLessonToday = `-- name: HasCompletedLessonToday :one
 SELECT EXISTS (
     SELECT 1 FROM user_lessons
@@ -214,6 +234,46 @@ func (q *Queries) IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const listChallengeStatsForTopic = `-- name: ListChallengeStatsForTopic :many
+SELECT c.id,
+       COUNT(r.id)::INT AS attempts,
+       COALESCE(AVG(CASE WHEN r.correct THEN 1.0 ELSE 0.0 END), 0)::FLOAT AS pass_rate
+FROM challenges c
+JOIN challenge_topics ct ON ct.challenge_id = c.id
+LEFT JOIN user_reviews r ON r.challenge_id = c.id AND r.correct IS NOT NULL
+WHERE ct.topic_id = $1
+GROUP BY c.id
+`
+
+type ListChallengeStatsForTopicRow struct {
+	ID       uuid.UUID
+	Attempts int32
+	PassRate float64
+}
+
+func (q *Queries) ListChallengeStatsForTopic(ctx context.Context, topicID uuid.UUID) ([]ListChallengeStatsForTopicRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChallengeStatsForTopic, topicID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChallengeStatsForTopicRow
+	for rows.Next() {
+		var i ListChallengeStatsForTopicRow
+		if err := rows.Scan(&i.ID, &i.Attempts, &i.PassRate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCompletedTopicReviews = `-- name: ListCompletedTopicReviews :many

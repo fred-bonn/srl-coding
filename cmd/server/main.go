@@ -52,6 +52,7 @@ func main() {
 
 	authSvc := auth.New(queries)
 	picker := challenge.NewPicker(queries, newGenerator())
+	picker.NewChance = 0.25
 	var run runner.Runner
 	if err := runner.EnsureImage(context.Background()); err != nil {
 		log.Printf("runner: docker unavailable (%v); falling back to the UNSANDBOXED subprocess runner", err)
