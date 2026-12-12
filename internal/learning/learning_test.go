@@ -143,6 +143,17 @@ func TestTodayIntroducesLessonTopic(t *testing.T) {
 	}
 }
 
+func TestTodayPreparesAttempts(t *testing.T) {
+	f := newFixture(t, false)
+	view := f.view(t)
+	if len(view.OpenAttempts) != 1 {
+		t.Fatalf("expected a ready attempt for the due topic, got %+v", view.OpenAttempts)
+	}
+	if view.OpenAttempts[0].ChallengeID != f.challengeOf[f.topicIDs[0]].String() {
+		t.Fatalf("expected the intro challenge's attempt, got %s", view.OpenAttempts[0].ChallengeID)
+	}
+}
+
 func TestRealUserDoneForToday(t *testing.T) {
 	f := newFixture(t, false)
 	f.doDay(t)

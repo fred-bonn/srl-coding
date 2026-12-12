@@ -164,6 +164,23 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 		view.Queue = append(view.Queue, QueueItem{TopicID: topic.ID.String(), Name: topic.Name})
 	}
 
+	// Every due topic gets a ready attempt, so clients receive the day
+	// fully assembled. A topic whose challenge cannot be picked yet is
+	// skipped; it stays in the queue.
+	for _, topic := range due {
+		_, err := s.db.GetOpenAttemptByTopic(ctx, database.GetOpenAttemptByTopicParams{
+			UserID:  userID,
+			TopicID: topic.ID,
+		})
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return TodayView{}, false, false, fmt.Errorf("loading open attempt: %w", err)
+		}
+		_, _ = s.StartTopicAttempt(ctx, userID, topic.ID)
+	}
+
 	open, err := s.db.ListOpenAttempts(ctx, userID)
 	if err != nil {
 		return TodayView{}, false, false, fmt.Errorf("listing open attempts: %w", err)
