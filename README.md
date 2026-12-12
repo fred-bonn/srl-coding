@@ -68,9 +68,10 @@ unsandboxed subprocess runner and says so at boot.
 
 A day's work is one lesson plus the queue of topics due that day. The
 lesson's topic is introduced into the queue the first time the lesson is
-shown. When the lesson is completed and the queue is empty, the next
-breakpoint is reached: real users get the next day's lesson on the next
-calendar day, test users immediately.
+shown, and an open attempt is prepared for every due topic, so the day
+arrives fully assembled. When the lesson is completed and the queue is
+empty, the next breakpoint is reached: real users get the next day's
+lesson on the next calendar day, test users immediately.
 
 - POST /auth/register: Creates a user account.
   - Input: JSON with the following fields:
@@ -143,7 +144,8 @@ calendar day, test users immediately.
                 topic_id: <String: topic ID>,
                 name: <String: topic name>,
             },
-        open_attempts: <Array: started but not yet completed attempts>,
+        open_attempts: <Array: ready challenges for the day, one per due
+            topic, none completed yet>,
             {
                 id: <String: attempt ID>,
                 challenge_id: <String: challenge ID>,
@@ -344,15 +346,24 @@ curl -s localhost:8080/today -H "Authorization: Bearer $TOKEN"
 server with `SRL_ADDR` (default `http://localhost:8080`); the session
 token is stored in `SRL_SESSION` (default `~/.config/srlcode/session`).
 
+`login` fetches the day after authenticating: the lesson text and one
+ready challenge per due topic. Each challenge gets a local solve file
+(`SRL_WORKDIR`, default `~/.config/srlcode/work`) and a solve-session
+entry (`SRL_STATE`, default `~/.config/srlcode/state.json`) tracking
+active solving time.
+
 ```bash
 go run ./cmd/cli register me@example.com password123
-go run ./cmd/cli login me@example.com password123
-go run ./cmd/cli today
-go run ./cmd/cli start -topic <topic_id>          # or -challenge <challenge_id>
-go run ./cmd/cli run <attempt_id> solution.py     # debug feedback, repeatable
-go run ./cmd/cli submit <attempt_id> solution.py  # finishes, reveals the solution
-go run ./cmd/cli lesson
-go run ./cmd/cli today                            # done, or the next breakpoint
+go run ./cmd/cli login me@example.com password123   # day arrives here
+go run ./cmd/cli start <attempt_id>                 # $EDITOR opens; the
+                                                    # timer runs while it
+                                                    # is open, pauses on exit
+go run ./cmd/cli run <attempt_id>                   # run the current code
+go run ./cmd/cli submit <attempt_id>                # submit; accumulated
+                                                    # active seconds are
+                                                    # sent as duration
+go run ./cmd/cli lesson                             # finish the day's lesson
+go run ./cmd/cli day                                 # resync; test users jump
 ```
 
 Responses are printed as indented JSON; errors as `status: body`.

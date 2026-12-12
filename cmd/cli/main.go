@@ -3,14 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
+	"time"
 )
 
 const defaultAddr = "http://localhost:8080"
@@ -20,18 +21,40 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
-type startRequest struct {
-	ChallengeID string `json:"challenge_id,omitempty"`
-	TopicID     string `json:"topic_id,omitempty"`
-}
-
-type saveCodeRequest struct {
+type codeRequest struct {
 	Code string `json:"code"`
 }
 
 type submitRequest struct {
 	Code            string `json:"code"`
 	DurationSeconds int32  `json:"duration_seconds"`
+}
+
+type attemptState struct {
+	ActiveSeconds float64 `json:"active_seconds"`
+}
+
+type stateFile struct {
+	Attempts map[string]attemptState `json:"attempts"`
+}
+
+type todayView struct {
+	Lesson *struct {
+		ID      string `json:"id"`
+		Number  int    `json:"number"`
+		Content string `json:"content"`
+	} `json:"lesson"`
+	Queue []struct {
+		TopicID string `json:"topic_id"`
+		Name    string `json:"name"`
+	} `json:"queue"`
+	OpenAttempts []struct {
+		ID          string `json:"id"`
+		ChallengeID string `json:"challenge_id"`
+		Assignment  string `json:"assignment"`
+		Code        string `json:"code"`
+	} `json:"open_attempts"`
+	DoneForToday bool `json:"done_for_today"`
 }
 
 func main() {
@@ -45,12 +68,10 @@ func main() {
 		err = register(os.Args[2:])
 	case "login":
 		err = login(os.Args[2:])
-	case "today":
-		err = call(mustToken(), "GET", "/today", nil)
+	case "day":
+		err = day()
 	case "start":
 		err = start(os.Args[2:])
-	case "save":
-		err = save(os.Args[2:])
 	case "run":
 		err = runAttempt(os.Args[2:])
 	case "submit":
@@ -72,17 +93,20 @@ func usage() {
 
 commands:
   register <email> <password>
-  login <email> <password>
-  today
-  start -topic <id> | -challenge <id>
-  save <attempt_id> <file>
-  run <attempt_id> <file>
-  submit <attempt_id> <file> [duration_seconds]
-  lesson
+  login <email> <password>   logs in and fetches the day
+  day                        the day's lesson and challenges
+  start <attempt_id>         opens the challenge in $EDITOR, tracking
+                             active solving time while it is open
+  run <attempt_id>           runs the current code, prints the report
+  submit <attempt_id>        submits the code and accumulated active time
+  lesson                    marks the day's lesson as completed
 
 environment:
   SRL_ADDR    server address (default `+defaultAddr+`)
   SRL_SESSION session token file (default ~/.config/srlcode/session)
+  SRL_STATE   solve-session state file (default ~/.config/srlcode/state.json)
+  SRL_WORKDIR local challenge files (default ~/.config/srlcode/work)
+  EDITOR      editor opened by start
 `)
 }
 
@@ -118,51 +142,111 @@ func login(args []string) error {
 	if err := writeToken(res.Token); err != nil {
 		return err
 	}
-	fmt.Printf("logged in, session saved to %s\n", sessionPath())
+	fmt.Printf("logged in, session saved to %s\n\n", sessionPath())
+	return day()
+}
+
+// day fetches the day's work, stores a local solve file and a session
+// entry for every open attempt, and prints the lesson and challenges.
+func day() error {
+	raw, err := exchange(mustToken(), "GET", "/today", nil)
+	if err != nil {
+		return err
+	}
+	var view todayView
+	if err := json.Unmarshal(raw, &view); err != nil {
+		return fmt.Errorf("parsing today: %w", err)
+	}
+
+	if view.Lesson != nil {
+		fmt.Printf("--- lesson %d: %s ---\n\n", view.Lesson.Number, view.Lesson.ID)
+		fmt.Println(view.Lesson.Content)
+		fmt.Println()
+	}
+	if view.DoneForToday {
+		fmt.Println("nothing left for today — come back tomorrow")
+		return nil
+	}
+
+	state := loadState()
+	for _, attempt := range view.OpenAttempts {
+		path := workPath(attempt.ID)
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, []byte(attempt.Code), 0o644); err != nil {
+				return err
+			}
+		}
+		if _, ok := state.Attempts[attempt.ID]; !ok {
+			state.Attempts[attempt.ID] = attemptState{}
+		}
+		fmt.Printf("  %s  %s\n", attempt.ID[:8], firstLine(attempt.Assignment))
+	}
+	if len(view.OpenAttempts) > 0 {
+		fmt.Println("\nstart one with: cli start <attempt_id>")
+	}
+	return saveState(state)
+}
+
+// start opens the attempt's local file in $EDITOR and tracks active
+// solving time for as long as the editor runs. Closing the editor
+// pauses the timer; starting again resumes it.
+func start(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: cli start <attempt_id>")
+	}
+	attemptID := args[0]
+	state := loadState()
+	if _, ok := state.Attempts[attemptID]; !ok {
+		return fmt.Errorf("no solve session for this attempt; run: cli day")
+	}
+	editor := os.Getenv("EDITOR")
+	if editor == "" {
+		return fmt.Errorf("set $EDITOR to your preferred editor")
+	}
+
+	path := workPath(attemptID)
+	begin := time.Now()
+	cmd := exec.Command(editor, path)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	runErr := cmd.Run()
+
+	entry := state.Attempts[attemptID]
+	entry.ActiveSeconds += time.Since(begin).Seconds()
+	state.Attempts[attemptID] = entry
+	if err := saveState(state); err != nil {
+		return err
+	}
+	if runErr != nil {
+		fmt.Fprintf(os.Stderr, "warning: editor exited with: %v\n", runErr)
+	}
+
+	code, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(codeRequest{Code: string(code)})
+	if err != nil {
+		return err
+	}
+	if _, err := exchange(mustToken(), "PUT", "/attempts/"+attemptID+"/code", body); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not sync code to the server: %v\n", err)
+	}
+	fmt.Printf("%.0fs of active solving time\n", entry.ActiveSeconds)
 	return nil
 }
 
-func start(args []string) error {
-	fs := flag.NewFlagSet("start", flag.ExitOnError)
-	topic := fs.String("topic", "", "topic ID to review")
-	challenge := fs.String("challenge", "", "challenge ID to attempt")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if (*topic == "") == (*challenge == "") {
-		return fmt.Errorf("exactly one of -topic or -challenge is required")
-	}
-	body, err := json.Marshal(startRequest{ChallengeID: *challenge, TopicID: *topic})
-	if err != nil {
-		return err
-	}
-	return call(mustToken(), "POST", "/attempts", body)
-}
-
-func save(args []string) error {
-	if len(args) != 2 {
-		return fmt.Errorf("usage: cli save <attempt_id> <file>")
-	}
-	code, err := os.ReadFile(args[1])
-	if err != nil {
-		return err
-	}
-	body, err := json.Marshal(saveCodeRequest{Code: string(code)})
-	if err != nil {
-		return err
-	}
-	return call(mustToken(), "PUT", "/attempts/"+args[0]+"/code", body)
-}
-
 func runAttempt(args []string) error {
-	if len(args) != 2 {
-		return fmt.Errorf("usage: cli run <attempt_id> <file>")
+	if len(args) != 1 {
+		return fmt.Errorf("usage: cli run <attempt_id>")
 	}
-	code, err := os.ReadFile(args[1])
+	code, err := readWork(args[0])
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(saveCodeRequest{Code: string(code)})
+	body, err := json.Marshal(codeRequest{Code: code})
 	if err != nil {
 		return err
 	}
@@ -170,26 +254,45 @@ func runAttempt(args []string) error {
 }
 
 func submitAttempt(args []string) error {
-	if len(args) < 2 {
-		return fmt.Errorf("usage: cli submit <attempt_id> <file> [duration_seconds]")
+	if len(args) != 1 {
+		return fmt.Errorf("usage: cli submit <attempt_id>")
 	}
-	code, err := os.ReadFile(args[1])
+	attemptID := args[0]
+	code, err := readWork(attemptID)
 	if err != nil {
 		return err
 	}
+
 	duration := int32(0)
-	if len(args) >= 3 {
-		parsed, err := strconv.ParseInt(args[2], 10, 32)
-		if err != nil {
-			return fmt.Errorf("invalid duration %q", args[2])
+	state := loadState()
+	if entry, ok := state.Attempts[attemptID]; ok {
+		duration = int32(math.Round(entry.ActiveSeconds))
+		delete(state.Attempts, attemptID)
+		if err := saveState(state); err != nil {
+			return err
 		}
-		duration = int32(parsed)
 	}
-	body, err := json.Marshal(submitRequest{Code: string(code), DurationSeconds: duration})
+
+	body, err := json.Marshal(submitRequest{Code: code, DurationSeconds: duration})
 	if err != nil {
 		return err
 	}
-	return call(mustToken(), "POST", "/attempts/"+args[0]+"/submit", body)
+	if err := call(mustToken(), "POST", "/attempts/"+attemptID+"/submit", body); err != nil {
+		return err
+	}
+	if err := os.Remove(workPath(attemptID)); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not remove the local file: %v\n", err)
+	}
+	fmt.Println("session closed")
+	return nil
+}
+
+func readWork(attemptID string) (string, error) {
+	code, err := os.ReadFile(workPath(attemptID))
+	if os.IsNotExist(err) {
+		return "", fmt.Errorf("no local file for this attempt; run: cli day")
+	}
+	return string(code), err
 }
 
 func call(token, method, path string, body []byte) error {
@@ -245,15 +348,19 @@ func addr() string {
 	return defaultAddr
 }
 
+func configDir() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "."
+	}
+	return filepath.Join(dir, "srlcode")
+}
+
 func sessionPath() string {
 	if p := os.Getenv("SRL_SESSION"); p != "" {
 		return p
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "srl-session"
-	}
-	return filepath.Join(dir, "srlcode", "session")
+	return filepath.Join(configDir(), "session")
 }
 
 func writeToken(token string) error {
@@ -270,4 +377,50 @@ func mustToken() string {
 		os.Exit(1)
 	}
 	return strings.TrimSpace(string(raw))
+}
+
+func statePath() string {
+	if p := os.Getenv("SRL_STATE"); p != "" {
+		return p
+	}
+	return filepath.Join(configDir(), "state.json")
+}
+
+func workPath(attemptID string) string {
+	if d := os.Getenv("SRL_WORKDIR"); d != "" {
+		return filepath.Join(d, attemptID+".py")
+	}
+	return filepath.Join(configDir(), "work", attemptID+".py")
+}
+
+func loadState() *stateFile {
+	state := &stateFile{Attempts: map[string]attemptState{}}
+	raw, err := os.ReadFile(statePath())
+	if err != nil {
+		return state
+	}
+	if err := json.Unmarshal(raw, state); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: ignoring unreadable state file %s: %v\n", statePath(), err)
+		return &stateFile{Attempts: map[string]attemptState{}}
+	}
+	if state.Attempts == nil {
+		state.Attempts = map[string]attemptState{}
+	}
+	return state
+}
+
+func saveState(state *stateFile) error {
+	if err := os.MkdirAll(filepath.Dir(statePath()), 0o700); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(statePath(), raw, 0o600)
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }
