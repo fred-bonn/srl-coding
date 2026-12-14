@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def stock_label(stock: dict[str, int], item: str) -> str:
+    return f"{item}: {stock.get(item, 0)}"

@@ -1,2 +1,5 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+import math
+
+
+def circle_area(radius: float) -> float:
+    return math.pi * radius * radius

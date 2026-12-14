@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `word_counts` function.
 
-Planned task: Implement the `word_counts` function, which evaluates to how often each normalized word appears in `text`.
-
-Planned restrictions:
-
-- `word_counts` must use a dict and a loop (ast checks).
+Restrictions:
+- `word_counts` must return how often each word appears in `text`, counting words case-insensitively and ignoring extra whitespace, using the `text` parameter.
+- `word_counts` must use a `for` loop.

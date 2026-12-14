@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `count_lines` function.
 
-Planned task: Implement the `count_lines` function, which evaluates to the number of lines in the file at `path`.
-
-Planned restrictions:
-
-- `count_lines` must use `with open(...)` (ast check for a With node).
+Restrictions:
+- `count_lines` must return the number of lines in the file at `path`, using the `path` parameter.
+- `count_lines` must use a `with` statement to open the file.

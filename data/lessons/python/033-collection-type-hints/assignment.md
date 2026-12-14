@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `merge_counts` function.
 
-Planned task: Implement the `merge_counts` function, which evaluates to both counts added together per key.
-
-Planned restrictions:
-
-- All annotations must use collection hints (enforce via ast or `inspect.signature` at import time; decide at authoring).
+Restrictions:
+- `merge_counts` must return the counts of `a` and `b` added together per key, using both parameters.
+- `merge_counts` must keep its type hints: `a` and `b` as `dict[str, int]`, and `dict[str, int]` as the return type.

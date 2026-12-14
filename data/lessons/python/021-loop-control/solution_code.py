@@ -1,2 +1,7 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def until(text: str, stop: str) -> str:
+    result: str = ""
+    for letter in text:
+        if letter == stop:
+            break
+        result += letter
+    return result

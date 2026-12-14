@@ -1,2 +1,6 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def count_char(text: str, char: str) -> int:
+    count: int = 0
+    for letter in text:
+        if letter == char:
+            count += 1
+    return count

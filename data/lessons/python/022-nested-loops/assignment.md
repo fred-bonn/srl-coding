@@ -1,8 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `multiplication_table` function.
 
-Planned task: Implement the `multiplication_table` function, which evaluates to an n x n multiplication table with aligned columns.
-
-Planned restrictions:
-
-- `multiplication_table` must use nested loops (ast check for a For nested inside a For).
-- Columns must be aligned via format specifiers (lesson 013).
+Restrictions:
+- `multiplication_table` must return the products of an `n` by `n` table, one row per line with every row ending in a newline, each product right-aligned to a width of 4, using the `n` parameter.
+- `multiplication_table` must use nested `for` loops.

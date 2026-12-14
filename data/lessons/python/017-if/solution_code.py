@@ -1,2 +1,9 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def letter_grade(score: int) -> str:
+    if score >= 90:
+        return "A"
+    elif score >= 80:
+        return "B"
+    elif score >= 70:
+        return "C"
+    else:
+        return "F"

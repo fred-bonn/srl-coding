@@ -1,8 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `sum_to` function.
 
-Planned task: Implement the `sum_to` function, which evaluates to the sum 1 + 2 + ... + n.
-
-Planned restrictions:
-
-- `sum_to` must use a `while` loop (ast check).
-- Decide at authoring: also forbid the closed-form `n * (n + 1) // 2` via ast, or rely on the while restriction alone.
+Restrictions:
+- `sum_to` must return the sum of all integers from 1 up to and including `n`, using the `n` parameter.
+- `sum_to` must use a `while` loop.

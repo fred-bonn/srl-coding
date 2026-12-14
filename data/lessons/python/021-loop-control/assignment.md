@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `until` function.
 
-Planned task: Implement the `until` function, which evaluates to the characters of `text` before the first occurrence of `stop`.
-
-Planned restrictions:
-
-- `until` must use a loop with `break` (ast check).
+Restrictions:
+- `until` must return the characters of `text` before the first occurrence of `stop`, using both parameters.
+- `until` must use a loop with `break`.

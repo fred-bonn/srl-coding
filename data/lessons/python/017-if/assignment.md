@@ -1,8 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `letter_grade` function.
 
-Planned task: Implement the `letter_grade` function, which evaluates to the letter band a score falls in (exact bands decided at authoring).
-
-Planned restrictions:
-
-- `letter_grade` must use `if`/`elif`/`else` (ast check).
-- Every band must be reachable (validation cases per band).
+Restrictions:
+- `letter_grade` must return `A` for a score of 90 or higher, `B` for 80 or higher, `C` for 70 or higher, and `F` below that, using the `score` parameter.
+- `letter_grade` must use `if` and `elif`.

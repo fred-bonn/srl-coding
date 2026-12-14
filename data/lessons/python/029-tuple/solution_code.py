@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def swap(a: int, b: int) -> tuple[int, int]:
+    return b, a

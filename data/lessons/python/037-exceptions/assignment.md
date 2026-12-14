@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `parse_age` function.
 
-Planned task: Implement the `parse_age` function, which evaluates to the integer in `text`, or -1 when `text` is not a valid integer.
-
-Planned restrictions:
-
-- `parse_age` must use `try`/`except` (ast check).
+Restrictions:
+- `parse_age` must return the integer in `text`, or `-1` when `text` is not a valid integer, using the `text` parameter.
+- `parse_age` must use `try` and `except`.

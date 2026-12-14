@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `without_ends` function.
 
-Planned task: Implement the `without_ends` function, which evaluates to `text` without its first and last character.
-
-Planned restrictions:
-
-- `without_ends` must use slicing (ast check for a Slice node).
+Restrictions:
+- `without_ends` must return `text` without its first and last character, using the `text` parameter.
+- `without_ends` must use slicing.

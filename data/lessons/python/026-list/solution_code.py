@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def first_and_last(items: list[str]) -> str:
+    return f"The first is {items[0]} and the last is {items[-1]}"

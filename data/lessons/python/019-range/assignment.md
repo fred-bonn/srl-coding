@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `numbers` function.
 
-Planned task: Implement the `numbers` function, which evaluates to the list of integers from `start` up to (not including) `stop`.
-
-Planned restrictions:
-
-- `numbers` must use `range` (ast check).
+Restrictions:
+- `numbers` must return every integer from `start` up to but not including `stop`, using both parameters.
+- `numbers` must use the `range` function.

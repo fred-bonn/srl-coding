@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `initials` function.
 
-Planned task: Implement the `initials` function, which evaluates to the initials of a first and last name, e.g. `initials("Ada", "Lovelace")` evaluates to `"A.L."`.
-
-Planned restrictions:
-
-- `initials` must use indexing, not slicing (ast check).
+Restrictions:
+- `initials` must return the initial of `first` followed by a period, then the initial of `last` followed by a period, like `A.L.`, using both parameters.
+- `initials` must use indexing and may not use slicing.

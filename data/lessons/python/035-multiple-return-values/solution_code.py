@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def min_max(numbers: list[float]) -> tuple[float, float]:
+    return min(numbers), max(numbers)

@@ -1,2 +1,3 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def count_lines(path: str) -> int:
+    with open(path) as f:
+        return len(f.readlines())

@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `register` function.
 
-Planned task: Implement the `register` function, which adds `name` to the end of `guests` and evaluates to the updated list.
-
-Planned restrictions:
-
-- `register` must use a list method such as `append`, not `+` concatenation (ast check).
+Restrictions:
+- `register` must return `guests` with `name` added at the end, using both parameters.
+- `register` must use the `append` method.

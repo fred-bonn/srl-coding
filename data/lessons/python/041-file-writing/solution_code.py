@@ -1,2 +1,3 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def write_greeting(path: str, name: str) -> None:
+    with open(path, "w") as f:
+        f.write(f"Hello, {name}!\n")

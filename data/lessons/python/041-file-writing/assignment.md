@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `write_greeting` function.
 
-Planned task: Implement the `write_greeting` function, which writes a greeting for `name` to the file at `path` (exact wording decided at authoring).
-
-Planned restrictions:
-
-- `write_greeting` must use `with open(...)` in `"w"` mode (ast check).
+Restrictions:
+- `write_greeting` must write a line greeting `name`, like `Hello, [NAME]!`, to the file at `path`, using both parameters.
+- `write_greeting` must use a `with` statement to open the file.

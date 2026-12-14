@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `price_of` function.
 
-Planned task: Implement the `price_of` function, which evaluates to the price stored for `item`.
-
-Planned restrictions:
-
-- `price_of` must use `[]` access, not `.get` (that arrives in lesson 031).
+Restrictions:
+- `price_of` must return the price stored for `item` in `prices`, using both parameters.
+- `price_of` must use `[]` access and may not use the `get` method.

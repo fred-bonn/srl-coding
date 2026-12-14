@@ -1,2 +1,6 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+class Wallet:
+    def __init__(self, balance: float) -> None:
+        self.balance = balance
+
+    def deposit(self, amount: float) -> None:
+        self.balance += amount

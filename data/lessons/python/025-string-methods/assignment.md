@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `normalize` function.
 
-Planned task: Implement the `normalize` function, which evaluates to `text` stripped and lowercased.
-
-Planned restrictions:
-
-- `normalize` must use string methods, not loops (ast check).
+Restrictions:
+- `normalize` must return `text` with surrounding whitespace removed and all characters lowercased, using the `text` parameter.
+- `normalize` must use string methods and may not use a loop.

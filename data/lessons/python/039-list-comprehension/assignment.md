@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `squares` function.
 
-Planned task: Implement the `squares` function, which evaluates to the squares of the integers from 0 up to (not including) `up_to`.
-
-Planned restrictions:
-
-- `squares` must use a list comprehension (ast check for a ListComp).
+Restrictions:
+- `squares` must return the squares of the integers from 0 up to but not including `up_to`, using the `up_to` parameter.
+- `squares` must use a list comprehension.

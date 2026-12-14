@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `unique` function.
 
-Planned task: Implement the `unique` function, which evaluates to the set of distinct words in `words`.
-
-Planned restrictions:
-
-- `unique` must use a `set` (ast check).
+Restrictions:
+- `unique` must return the distinct words of `words`, using the `words` parameter.
+- `unique` must use a `set`.

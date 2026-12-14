@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def can_ride(age: int, has_ticket: bool) -> bool:
+    return age >= 6 and has_ticket

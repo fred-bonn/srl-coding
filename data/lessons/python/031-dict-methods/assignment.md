@@ -1,7 +1,6 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `stock_label` function.
 
-Planned task: Implement the `stock_label` function, which evaluates to `"{item}: {count}"` for known items and a default label for unknown ones (exact wording decided at authoring).
-
-Planned restrictions:
-
-- `stock_label` must use `get` with a default (ast check).
+Restrictions:
+- `stock_label` must return `item` followed by a colon and the stored count, like `apple: 3`, using both parameters.
+- `stock_label` must show a count of 0 for items that are not in `stock`.
+- `stock_label` must use the `get` method.

@@ -1,8 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `is_between` function.
 
-Planned task: Implement the `is_between` function, which evaluates to True when `value` lies between `low` and `high`, inclusive.
-
-Planned restrictions:
-
-- `is_between` must decide with comparison operators, not `and`/`or`/`in` (ast check).
-- Both bounds must be inclusive (validation cases hit the boundaries).
+Restrictions:
+- `is_between` must return whether `value` lies between `low` and `high`, including both bounds, using all three parameters.
+- `is_between` must use comparison operators, not `and`, `or`, or `in`.

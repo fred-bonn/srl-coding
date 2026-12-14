@@ -1,7 +1,6 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `deposit` method of the `SavingsWallet` class.
 
-Planned task: Implement `SavingsWallet.deposit` so a deposit takes a fee while still crediting the wallet via `super()` (exact semantics decided at authoring).
-
-Planned restrictions:
-
-- The override must call `super()` (ast check).
+Restrictions:
+- A deposit must be credited in full and then earn 10 percent of the amount as interest.
+- `deposit` must call `super().deposit`.
+- You may not change the provided `Wallet` class.

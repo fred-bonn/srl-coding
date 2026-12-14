@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def unique(words: list[str]) -> set[str]:
+    return set(words)

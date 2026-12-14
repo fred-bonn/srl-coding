@@ -1,2 +1,2 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def initials(first: str, last: str) -> str:
+    return f"{first[0]}.{last[0]}."

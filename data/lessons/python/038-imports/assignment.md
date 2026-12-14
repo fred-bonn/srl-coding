@@ -1,7 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `circle_area` function.
 
-Planned task: Implement the `circle_area` function, which evaluates to the area of a circle using the value of pi from the `math` module.
-
-Planned restrictions:
-
-- Must `import` and use `math.pi` (ast check); a hardcoded 3.14 fails the precision validation.
+Restrictions:
+- `circle_area` must return the area of a circle with the given radius, using the `radius` parameter.
+- `circle_area` must import and use `math.pi`, not a handwritten value of pi.

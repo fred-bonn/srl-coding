@@ -1,8 +1,5 @@
-<!-- Scaffold: assignment wording not finalized. Author it per STYLE_GUIDE.md and remove this comment. -->
+Implement the `repeat` function.
 
-Planned task: Implement the `repeat` function, which evaluates to `text` repeated `times` times.
-
-Planned restrictions:
-
-- `repeat` must use the `*` operator (ast check).
-- `repeat` must use the `times` parameter (validation cases defeat hardcoded answers).
+Restrictions:
+- `repeat` must return `text` repeated `times` times, using the `times` parameter.
+- `repeat` must use the `*` operator.

@@ -1,2 +1,3 @@
-# Scaffold: reference solution not yet written.
-# It must pass every planned test once test_code.py is filled in.
+def register(guests: list[str], name: str) -> list[str]:
+    guests.append(name)
+    return guests
