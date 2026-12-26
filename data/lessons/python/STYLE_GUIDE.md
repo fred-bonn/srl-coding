@@ -100,7 +100,7 @@ Rules common to both styles:
 }
 ```
 
-- `difficulty`: integer, relative to the other lessons.
+- `difficulty`: integer in the range 1-10, giving the lesson's approximate default difficulty relative to the other lessons. A lesson's own challenge uses only 1-3; `CHALLENGES.md` defines what the levels mean.
 - `topics`: lowercase, one entry per introduced type or concept.
 - 4-space indent, matching the existing files.
 
