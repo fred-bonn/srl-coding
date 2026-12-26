@@ -13,18 +13,20 @@ import (
 
 const createChallenge = `-- name: CreateChallenge :one
 INSERT INTO challenges (
+    topic_id,
     assignment,
     start_code,
     test_code,
     solution_code,
     difficulty
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6
 )
-RETURNING id, created_at, updated_at, assignment, start_code, test_code, solution_code, difficulty
+RETURNING id, created_at, updated_at, assignment, start_code, test_code, solution_code, difficulty, topic_id
 `
 
 type CreateChallengeParams struct {
+	TopicID      uuid.UUID
 	Assignment   string
 	StartCode    string
 	TestCode     string
@@ -34,6 +36,7 @@ type CreateChallengeParams struct {
 
 func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams) (Challenge, error) {
 	row := q.db.QueryRowContext(ctx, createChallenge,
+		arg.TopicID,
 		arg.Assignment,
 		arg.StartCode,
 		arg.TestCode,
@@ -50,12 +53,13 @@ func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams
 		&i.TestCode,
 		&i.SolutionCode,
 		&i.Difficulty,
+		&i.TopicID,
 	)
 	return i, err
 }
 
 const getChallenge = `-- name: GetChallenge :one
-SELECT id, created_at, updated_at, assignment, start_code, test_code, solution_code, difficulty FROM challenges WHERE id = $1
+SELECT id, created_at, updated_at, assignment, start_code, test_code, solution_code, difficulty, topic_id FROM challenges WHERE id = $1
 `
 
 func (q *Queries) GetChallenge(ctx context.Context, id uuid.UUID) (Challenge, error) {
@@ -70,14 +74,14 @@ func (q *Queries) GetChallenge(ctx context.Context, id uuid.UUID) (Challenge, er
 		&i.TestCode,
 		&i.SolutionCode,
 		&i.Difficulty,
+		&i.TopicID,
 	)
 	return i, err
 }
 
 const listChallengesForTopic = `-- name: ListChallengesForTopic :many
-SELECT c.id, c.created_at, c.updated_at, c.assignment, c.start_code, c.test_code, c.solution_code, c.difficulty FROM challenges c
-JOIN challenge_topics ct ON ct.challenge_id = c.id
-WHERE ct.topic_id = $1
+SELECT c.id, c.created_at, c.updated_at, c.assignment, c.start_code, c.test_code, c.solution_code, c.difficulty, c.topic_id FROM challenges c
+WHERE c.topic_id = $1
 ORDER BY c.created_at DESC
 `
 
@@ -99,6 +103,7 @@ func (q *Queries) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID)
 			&i.TestCode,
 			&i.SolutionCode,
 			&i.Difficulty,
+			&i.TopicID,
 		); err != nil {
 			return nil, err
 		}
@@ -114,10 +119,9 @@ func (q *Queries) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID)
 }
 
 const listUnseenChallengesForTopic = `-- name: ListUnseenChallengesForTopic :many
-SELECT c.id, c.created_at, c.updated_at, c.assignment, c.start_code, c.test_code, c.solution_code, c.difficulty FROM challenges c
-JOIN challenge_topics ct ON ct.challenge_id = c.id
+SELECT c.id, c.created_at, c.updated_at, c.assignment, c.start_code, c.test_code, c.solution_code, c.difficulty, c.topic_id FROM challenges c
 LEFT JOIN user_reviews ur ON ur.challenge_id = c.id AND ur.user_id = $1
-WHERE ct.topic_id = $2 AND ur.id IS NULL
+WHERE c.topic_id = $2 AND ur.id IS NULL
 `
 
 type ListUnseenChallengesForTopicParams struct {
@@ -143,6 +147,7 @@ func (q *Queries) ListUnseenChallengesForTopic(ctx context.Context, arg ListUnse
 			&i.TestCode,
 			&i.SolutionCode,
 			&i.Difficulty,
+			&i.TopicID,
 		); err != nil {
 			return nil, err
 		}

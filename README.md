@@ -257,7 +257,7 @@ lesson on the next calendar day, test users immediately.
 
 - POST /attempts/{id}/submit: Executes the shipped code against the
   challenge's tests and finishes the attempt: `correct` is derived from
-  the test result, the challenge's topics are rescheduled, and the
+  the test result, the challenge's topic is rescheduled, and the
   solution code is revealed. The shipped code is saved as the attempt's
   state.
   - Input: JSON with the following fields:

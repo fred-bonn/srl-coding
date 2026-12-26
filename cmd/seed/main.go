@@ -44,7 +44,7 @@ func seed(db *sql.DB) error {
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.ExecContext(ctx, "TRUNCATE TABLE user_reviews, user_lessons, user_topics, auth_sessions, users, challenges, topics, challenge_topics RESTART IDENTITY CASCADE"); err != nil {
+	if _, err := tx.ExecContext(ctx, "TRUNCATE TABLE user_reviews, user_lessons, user_topics, auth_sessions, users, challenges, topics RESTART IDENTITY CASCADE"); err != nil {
 		return fmt.Errorf("truncating tables: %w", err)
 	}
 
@@ -62,7 +62,12 @@ func seed(db *sql.DB) error {
 		if err := json.Unmarshal(content, &challenge); err != nil {
 			return fmt.Errorf("parsing seed file %s: %w", entry.Name(), err)
 		}
-		inserted, err := q.CreateChallenge(ctx, database.CreateChallengeParams{
+		topic, err := q.CreateTopic(ctx, challenge.Topic)
+		if err != nil {
+			return fmt.Errorf("inserting topic %s: %w", challenge.Topic, err)
+		}
+		_, err = q.CreateChallenge(ctx, database.CreateChallengeParams{
+			TopicID:      topic.ID,
 			Assignment:   challenge.Assignment,
 			StartCode:    challenge.StartCode,
 			TestCode:     challenge.TestCode,
@@ -71,16 +76,6 @@ func seed(db *sql.DB) error {
 		})
 		if err != nil {
 			return fmt.Errorf("inserting seed file %s: %w", entry.Name(), err)
-		}
-		topic, err := q.CreateTopic(ctx, challenge.Topic)
-		if err != nil {
-			return fmt.Errorf("inserting topic %s: %w", challenge.Topic, err)
-		}
-		if err := q.CreateChallengeTopic(ctx, database.CreateChallengeTopicParams{
-			ChallengeID: inserted.ID,
-			TopicID:     topic.ID,
-		}); err != nil {
-			return fmt.Errorf("linking challenge %s to topic %s: %w", entry.Name(), challenge.Topic, err)
 		}
 	}
 	return tx.Commit()

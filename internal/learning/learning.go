@@ -316,14 +316,12 @@ func (s *Service) checkAssigned(ctx context.Context, userID, challengeID uuid.UU
 	for _, topic := range due {
 		dueIDs[topic.ID] = struct{}{}
 	}
-	topics, err := s.db.ListChallengeTopics(ctx, challengeID)
+	challenge, err := s.db.GetChallenge(ctx, challengeID)
 	if err != nil {
-		return fmt.Errorf("listing challenge topics: %w", err)
+		return fmt.Errorf("loading challenge: %w", err)
 	}
-	for _, topicID := range topics {
-		if _, ok := dueIDs[topicID]; ok {
-			return nil
-		}
+	if _, ok := dueIDs[challenge.TopicID]; ok {
+		return nil
 	}
 	return ErrNotAssigned
 }
@@ -445,36 +443,30 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID
 	if rows == 0 {
 		return SubmitReport{}, ErrAttemptClosed
 	}
-	if err := s.scheduleTopics(ctx, userID, attempt.ChallengeID, now); err != nil {
+	if err := s.scheduleTopic(ctx, userID, challenge.TopicID, now); err != nil {
 		return SubmitReport{}, err
 	}
 	return SubmitReport{RunReport: RunReport(result), SolutionCode: challenge.SolutionCode}, nil
 }
 
-func (s *Service) scheduleTopics(ctx context.Context, userID, challengeID uuid.UUID, now time.Time) error {
-	topicIDs, err := s.db.ListChallengeTopics(ctx, challengeID)
+func (s *Service) scheduleTopic(ctx context.Context, userID, topicID uuid.UUID, now time.Time) error {
+	rows, err := s.db.ListCompletedTopicReviews(ctx, database.ListCompletedTopicReviewsParams{
+		UserID:  userID,
+		TopicID: topicID,
+	})
 	if err != nil {
-		return fmt.Errorf("listing challenge topics: %w", err)
+		return fmt.Errorf("listing review history: %w", err)
 	}
-	for _, topicID := range topicIDs {
-		rows, err := s.db.ListCompletedTopicReviews(ctx, database.ListCompletedTopicReviewsParams{
-			UserID:  userID,
-			TopicID: topicID,
-		})
-		if err != nil {
-			return fmt.Errorf("listing review history: %w", err)
-		}
-		history := make([]srs.Review, 0, len(rows))
-		for _, row := range rows {
-			history = append(history, srs.Review{Correct: row.Correct.Bool, ReviewedAt: row.CompletedAt.Time})
-		}
-		if err := s.db.SetUserTopicDue(ctx, database.SetUserTopicDueParams{
-			UserID:  userID,
-			TopicID: topicID,
-			DueAt:   s.sched.NextDue(history, now),
-		}); err != nil {
-			return fmt.Errorf("recording due date: %w", err)
-		}
+	history := make([]srs.Review, 0, len(rows))
+	for _, row := range rows {
+		history = append(history, srs.Review{Correct: row.Correct.Bool, ReviewedAt: row.CompletedAt.Time})
+	}
+	if err := s.db.SetUserTopicDue(ctx, database.SetUserTopicDueParams{
+		UserID:  userID,
+		TopicID: topicID,
+		DueAt:   s.sched.NextDue(history, now),
+	}); err != nil {
+		return fmt.Errorf("recording due date: %w", err)
 	}
 	return nil
 }

@@ -27,11 +27,7 @@ type Challenge struct {
 	TestCode     string
 	SolutionCode string
 	Difficulty   int32
-}
-
-type ChallengeTopic struct {
-	ChallengeID uuid.UUID
-	TopicID     uuid.UUID
+	TopicID      uuid.UUID
 }
 
 type Lesson struct {

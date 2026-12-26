@@ -138,6 +138,7 @@ func (p *Picker) generate(ctx context.Context, topicID uuid.UUID) (uuid.UUID, er
 		return uuid.Nil, fmt.Errorf("generating challenge: %w", err)
 	}
 	stored, err := p.db.CreateChallenge(ctx, database.CreateChallengeParams{
+		TopicID:      topicID,
 		Assignment:   generated.Assignment,
 		StartCode:    generated.StartCode,
 		TestCode:     generated.TestCode,
@@ -146,12 +147,6 @@ func (p *Picker) generate(ctx context.Context, topicID uuid.UUID) (uuid.UUID, er
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("storing challenge: %w", err)
-	}
-	if err := p.db.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
-		ChallengeID: stored.ID,
-		TopicID:     topicID,
-	}); err != nil {
-		return uuid.Nil, fmt.Errorf("linking challenge to topic: %w", err)
 	}
 	return stored.ID, nil
 }

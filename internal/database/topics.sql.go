@@ -11,20 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const createChallengeTopic = `-- name: CreateChallengeTopic :exec
-INSERT INTO challenge_topics (challenge_id, topic_id) VALUES ($1, $2)
-`
-
-type CreateChallengeTopicParams struct {
-	ChallengeID uuid.UUID
-	TopicID     uuid.UUID
-}
-
-func (q *Queries) CreateChallengeTopic(ctx context.Context, arg CreateChallengeTopicParams) error {
-	_, err := q.db.ExecContext(ctx, createChallengeTopic, arg.ChallengeID, arg.TopicID)
-	return err
-}
-
 const createTopic = `-- name: CreateTopic :one
 INSERT INTO topics (name) VALUES ($1)
 ON CONFLICT (name) DO UPDATE SET name = excluded.name
@@ -41,21 +27,6 @@ func (q *Queries) CreateTopic(ctx context.Context, name string) (Topic, error) {
 		&i.Name,
 	)
 	return i, err
-}
-
-const ensureChallengeTopic = `-- name: EnsureChallengeTopic :exec
-INSERT INTO challenge_topics (challenge_id, topic_id) VALUES ($1, $2)
-ON CONFLICT DO NOTHING
-`
-
-type EnsureChallengeTopicParams struct {
-	ChallengeID uuid.UUID
-	TopicID     uuid.UUID
-}
-
-func (q *Queries) EnsureChallengeTopic(ctx context.Context, arg EnsureChallengeTopicParams) error {
-	_, err := q.db.ExecContext(ctx, ensureChallengeTopic, arg.ChallengeID, arg.TopicID)
-	return err
 }
 
 const getTopic = `-- name: GetTopic :one
@@ -88,31 +59,4 @@ func (q *Queries) GetTopicByName(ctx context.Context, name string) (Topic, error
 		&i.Name,
 	)
 	return i, err
-}
-
-const listChallengeTopics = `-- name: ListChallengeTopics :many
-SELECT topic_id FROM challenge_topics WHERE challenge_id = $1
-`
-
-func (q *Queries) ListChallengeTopics(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.QueryContext(ctx, listChallengeTopics, challengeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var topic_id uuid.UUID
-		if err := rows.Scan(&topic_id); err != nil {
-			return nil, err
-		}
-		items = append(items, topic_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

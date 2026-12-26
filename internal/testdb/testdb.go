@@ -19,7 +19,6 @@ type DB struct {
 	Challenges  map[uuid.UUID]database.Challenge
 	Lessons     map[string]database.Lesson
 	Attempts    map[uuid.UUID]database.UserReview
-	TopicLinks  map[uuid.UUID][]uuid.UUID
 	UserLessons []database.UserLesson
 	UserTopics  []database.UserTopic
 }
@@ -34,7 +33,6 @@ func New() *DB {
 		Challenges: map[uuid.UUID]database.Challenge{},
 		Lessons:    map[string]database.Lesson{},
 		Attempts:   map[uuid.UUID]database.UserReview{},
-		TopicLinks: map[uuid.UUID][]uuid.UUID{},
 	}
 }
 
@@ -86,6 +84,7 @@ func (d *DB) CreateChallenge(ctx context.Context, arg database.CreateChallengePa
 		ID:           uuid.New(),
 		CreatedAt:    time.Now(),
 		UpdatedAt:    time.Now(),
+		TopicID:      arg.TopicID,
 		Assignment:   arg.Assignment,
 		StartCode:    arg.StartCode,
 		TestCode:     arg.TestCode,
@@ -94,11 +93,6 @@ func (d *DB) CreateChallenge(ctx context.Context, arg database.CreateChallengePa
 	}
 	d.Challenges[challenge.ID] = challenge
 	return challenge, nil
-}
-
-func (d *DB) CreateChallengeTopic(ctx context.Context, arg database.CreateChallengeTopicParams) error {
-	d.TopicLinks[arg.ChallengeID] = append(d.TopicLinks[arg.ChallengeID], arg.TopicID)
-	return nil
 }
 
 func (d *DB) CreateLesson(ctx context.Context, arg database.CreateLessonParams) error {
@@ -146,15 +140,6 @@ func (d *DB) CreateUser(ctx context.Context, arg database.CreateUserParams) (dat
 	}
 	d.Users[user.ID] = user
 	return user, nil
-}
-
-func (d *DB) EnsureChallengeTopic(ctx context.Context, arg database.EnsureChallengeTopicParams) error {
-	for _, topicID := range d.TopicLinks[arg.ChallengeID] {
-		if topicID == arg.TopicID {
-			return nil
-		}
-	}
-	return d.CreateChallengeTopic(ctx, database.CreateChallengeTopicParams(arg))
 }
 
 func (d *DB) EnsureUserTopic(ctx context.Context, arg database.EnsureUserTopicParams) error {
@@ -270,17 +255,14 @@ func (d *DB) HasCompletedLessonToday(ctx context.Context, arg database.HasComple
 	return false, nil
 }
 
-func (d *DB) ListChallengeTopics(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error) {
-	return d.TopicLinks[challengeID], nil
-}
-
 func (d *DB) ListCompletedTopicReviews(ctx context.Context, arg database.ListCompletedTopicReviewsParams) ([]database.ListCompletedTopicReviewsRow, error) {
 	var reviews []database.ListCompletedTopicReviewsRow
 	for _, attempt := range d.Attempts {
 		if attempt.UserID != arg.UserID || !attempt.Correct.Valid || !attempt.CompletedAt.Valid {
 			continue
 		}
-		if !d.challengeHasTopic(attempt.ChallengeID, arg.TopicID) {
+		challenge, ok := d.Challenges[attempt.ChallengeID]
+		if !ok || challenge.TopicID != arg.TopicID {
 			continue
 		}
 		reviews = append(reviews, database.ListCompletedTopicReviewsRow{
@@ -386,11 +368,11 @@ func (d *DB) GetTopic(ctx context.Context, id uuid.UUID) (database.Topic, error)
 
 func (d *DB) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]database.Challenge, error) {
 	var challenges []database.Challenge
-	for challengeID := range d.TopicLinks {
-		if !d.challengeHasTopic(challengeID, topicID) {
+	for _, challenge := range d.Challenges {
+		if challenge.TopicID != topicID {
 			continue
 		}
-		challenges = append(challenges, d.Challenges[challengeID])
+		challenges = append(challenges, challenge)
 	}
 	sort.Slice(challenges, func(i, j int) bool {
 		return challenges[i].CreatedAt.After(challenges[j].CreatedAt)
@@ -400,19 +382,19 @@ func (d *DB) ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]d
 
 func (d *DB) ListUnseenChallengesForTopic(ctx context.Context, arg database.ListUnseenChallengesForTopicParams) ([]database.Challenge, error) {
 	var unseen []database.Challenge
-	for challengeID := range d.TopicLinks {
-		if !d.challengeHasTopic(challengeID, arg.TopicID) {
+	for _, challenge := range d.Challenges {
+		if challenge.TopicID != arg.TopicID {
 			continue
 		}
 		attempted := false
 		for _, attempt := range d.Attempts {
-			if attempt.UserID == arg.UserID && attempt.ChallengeID == challengeID {
+			if attempt.UserID == arg.UserID && attempt.ChallengeID == challenge.ID {
 				attempted = true
 				break
 			}
 		}
 		if !attempted {
-			unseen = append(unseen, d.Challenges[challengeID])
+			unseen = append(unseen, challenge)
 		}
 	}
 	return unseen, nil
@@ -425,7 +407,8 @@ func (d *DB) GetOpenAttemptByTopic(ctx context.Context, arg database.GetOpenAtte
 		if attempt.UserID != arg.UserID || attempt.Correct.Valid {
 			continue
 		}
-		if !d.challengeHasTopic(attempt.ChallengeID, arg.TopicID) {
+		challenge, ok := d.Challenges[attempt.ChallengeID]
+		if !ok || challenge.TopicID != arg.TopicID {
 			continue
 		}
 		if !found || attempt.StartedAt.Before(open.StartedAt) {
@@ -450,13 +433,13 @@ func (d *DB) IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, err
 
 func (d *DB) ListChallengeStatsForTopic(ctx context.Context, topicID uuid.UUID) ([]database.ListChallengeStatsForTopicRow, error) {
 	var stats []database.ListChallengeStatsForTopicRow
-	for challengeID := range d.TopicLinks {
-		if !d.challengeHasTopic(challengeID, topicID) {
+	for _, challenge := range d.Challenges {
+		if challenge.TopicID != topicID {
 			continue
 		}
-		attempts, passRate := d.challengeStats(challengeID)
+		attempts, passRate := d.challengeStats(challenge.ID)
 		stats = append(stats, database.ListChallengeStatsForTopicRow{
-			ID:       challengeID,
+			ID:       challenge.ID,
 			Attempts: int32(attempts),
 			PassRate: passRate,
 		})
@@ -505,15 +488,6 @@ func (d *DB) GetUserAttemptStats(ctx context.Context, userID uuid.UUID) (databas
 func (d *DB) hasCompletedLesson(userID uuid.UUID, lessonID string) bool {
 	for _, ul := range d.UserLessons {
 		if ul.UserID == userID && ul.LessonID == lessonID {
-			return true
-		}
-	}
-	return false
-}
-
-func (d *DB) challengeHasTopic(challengeID, topicID uuid.UUID) bool {
-	for _, linked := range d.TopicLinks[challengeID] {
-		if linked == topicID {
 			return true
 		}
 	}

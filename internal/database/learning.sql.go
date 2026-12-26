@@ -156,8 +156,8 @@ func (q *Queries) GetOpenAttemptByChallenge(ctx context.Context, arg GetOpenAtte
 
 const getOpenAttemptByTopic = `-- name: GetOpenAttemptByTopic :one
 SELECT r.id, r.user_id, r.challenge_id, r.code, r.correct, r.duration_seconds, r.started_at, r.completed_at, r.run_count FROM user_reviews r
-JOIN challenge_topics ct ON ct.challenge_id = r.challenge_id
-WHERE r.user_id = $1 AND ct.topic_id = $2 AND r.correct IS NULL
+JOIN challenges c ON c.id = r.challenge_id
+WHERE r.user_id = $1 AND c.topic_id = $2 AND r.correct IS NULL
 ORDER BY r.started_at
 LIMIT 1
 `
@@ -241,9 +241,8 @@ SELECT c.id,
        COUNT(r.id)::INT AS attempts,
        COALESCE(AVG(CASE WHEN r.correct THEN 1.0 ELSE 0.0 END), 0)::FLOAT AS pass_rate
 FROM challenges c
-JOIN challenge_topics ct ON ct.challenge_id = c.id
 LEFT JOIN user_reviews r ON r.challenge_id = c.id AND r.correct IS NOT NULL
-WHERE ct.topic_id = $1
+WHERE c.topic_id = $1
 GROUP BY c.id
 `
 
@@ -279,8 +278,8 @@ func (q *Queries) ListChallengeStatsForTopic(ctx context.Context, topicID uuid.U
 const listCompletedTopicReviews = `-- name: ListCompletedTopicReviews :many
 SELECT r.correct, r.completed_at
 FROM user_reviews r
-JOIN challenge_topics ct ON ct.challenge_id = r.challenge_id
-WHERE r.user_id = $1 AND ct.topic_id = $2 AND r.correct IS NOT NULL
+JOIN challenges c ON c.id = r.challenge_id
+WHERE r.user_id = $1 AND c.topic_id = $2 AND r.correct IS NOT NULL
 ORDER BY r.completed_at
 `
 

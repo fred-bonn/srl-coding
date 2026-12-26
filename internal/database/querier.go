@@ -16,11 +16,9 @@ type Querier interface {
 	CreateAttempt(ctx context.Context, arg CreateAttemptParams) (UserReview, error)
 	CreateAuthSession(ctx context.Context, arg CreateAuthSessionParams) error
 	CreateChallenge(ctx context.Context, arg CreateChallengeParams) (Challenge, error)
-	CreateChallengeTopic(ctx context.Context, arg CreateChallengeTopicParams) error
 	CreateLesson(ctx context.Context, arg CreateLessonParams) error
 	CreateTopic(ctx context.Context, name string) (Topic, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
-	EnsureChallengeTopic(ctx context.Context, arg EnsureChallengeTopicParams) error
 	EnsureUserTopic(ctx context.Context, arg EnsureUserTopicParams) error
 	GetAttempt(ctx context.Context, id uuid.UUID) (UserReview, error)
 	GetChallenge(ctx context.Context, id uuid.UUID) (Challenge, error)
@@ -37,7 +35,6 @@ type Querier interface {
 	HasCompletedLessonToday(ctx context.Context, arg HasCompletedLessonTodayParams) (bool, error)
 	IncrementAttemptRuns(ctx context.Context, id uuid.UUID) (int64, error)
 	ListChallengeStatsForTopic(ctx context.Context, topicID uuid.UUID) ([]ListChallengeStatsForTopicRow, error)
-	ListChallengeTopics(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error)
 	ListChallengesForTopic(ctx context.Context, topicID uuid.UUID) ([]Challenge, error)
 	ListCompletedTopicReviews(ctx context.Context, arg ListCompletedTopicReviewsParams) ([]ListCompletedTopicReviewsRow, error)
 	ListDueUserTopics(ctx context.Context, arg ListDueUserTopicsParams) ([]ListDueUserTopicsRow, error)

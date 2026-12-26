@@ -41,7 +41,12 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 	challengeOf := map[uuid.UUID]uuid.UUID{}
 	for i := 1; i <= 3; i++ {
 		digit := string(rune('0' + i))
+		topic, err := db.CreateTopic(ctx, "topic"+digit)
+		if err != nil {
+			t.Fatalf("creating topic: %v", err)
+		}
 		challenge, err := db.CreateChallenge(ctx, database.CreateChallengeParams{
+			TopicID:      topic.ID,
 			Assignment:   "assignment " + digit,
 			StartCode:    "start " + digit,
 			TestCode:     "test",
@@ -51,18 +56,8 @@ func newFixture(t *testing.T, isTest bool) *fixture {
 		if err != nil {
 			t.Fatalf("creating challenge: %v", err)
 		}
-		topic, err := db.CreateTopic(ctx, "topic"+digit)
-		if err != nil {
-			t.Fatalf("creating topic: %v", err)
-		}
 		topicIDs = append(topicIDs, topic.ID)
 		challengeOf[topic.ID] = challenge.ID
-		if err := db.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
-			ChallengeID: challenge.ID,
-			TopicID:     topic.ID,
-		}); err != nil {
-			t.Fatalf("linking topic: %v", err)
-		}
 		id := "python-00" + digit + "-topic"
 		if err := db.CreateLesson(ctx, database.CreateLessonParams{
 			ID:           id,
@@ -560,16 +555,11 @@ func TestTopicAttemptGeneratesChallenge(t *testing.T) {
 	}
 
 	challengeID := uuid.MustParse(attempt.ChallengeID)
-	if _, ok := f.db.Challenges[challengeID]; !ok {
+	stored, ok := f.db.Challenges[challengeID]
+	if !ok {
 		t.Fatal("generated challenge was not stored")
 	}
-	linked := false
-	for _, topicID := range f.db.TopicLinks[challengeID] {
-		if topicID == f.topicIDs[0] {
-			linked = true
-		}
-	}
-	if !linked {
+	if stored.TopicID != f.topicIDs[0] {
 		t.Fatal("generated challenge was not linked to the topic")
 	}
 }

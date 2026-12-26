@@ -33,8 +33,8 @@ type Lesson struct {
 }
 
 type metadata struct {
-	Difficulty int      `json:"difficulty"`
-	Topic      string   `json:"topic"`
+	Difficulty int    `json:"difficulty"`
+	Topic      string `json:"topic"`
 }
 
 func Load(dir string) ([]Lesson, error) {
@@ -134,7 +134,12 @@ func Sync(ctx context.Context, q database.Querier, lessons []Lesson) error {
 }
 
 func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error {
+	topic, err := q.CreateTopic(ctx, lesson.Topic)
+	if err != nil {
+		return fmt.Errorf("creating topic %s: %w", lesson.Topic, err)
+	}
 	challenge, err := q.CreateChallenge(ctx, database.CreateChallengeParams{
+		TopicID:      topic.ID,
 		Assignment:   lesson.Assignment,
 		StartCode:    lesson.StartCode,
 		TestCode:     lesson.TestCode,
@@ -143,10 +148,6 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 	})
 	if err != nil {
 		return fmt.Errorf("creating challenge for lesson %s: %w", lesson.ID, err)
-	}
-	topic, err := q.CreateTopic(ctx, lesson.Topic)
-	if err != nil {
-		return fmt.Errorf("creating topic %s: %w", lesson.Topic, err)
 	}
 	if err := q.CreateLesson(ctx, database.CreateLessonParams{
 		ID:           lesson.ID,
@@ -157,7 +158,7 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 	}); err != nil {
 		return fmt.Errorf("creating lesson %s: %w", lesson.ID, err)
 	}
-	return linkTopic(ctx, q, challenge.ID, topic.ID)
+	return nil
 }
 
 func updateLesson(ctx context.Context, q database.Querier, challengeID uuid.UUID, lesson Lesson) error {
@@ -176,20 +177,6 @@ func updateLesson(ctx context.Context, q database.Querier, challengeID uuid.UUID
 		Difficulty:   int32(lesson.Difficulty),
 	}); err != nil {
 		return fmt.Errorf("updating challenge for lesson %s: %w", lesson.ID, err)
-	}
-	topic, err := q.CreateTopic(ctx, lesson.Topic)
-	if err != nil {
-		return fmt.Errorf("creating topic %s: %w", lesson.Topic, err)
-	}
-	return linkTopic(ctx, q, challengeID, topic.ID)
-}
-
-func linkTopic(ctx context.Context, q database.Querier, challengeID, topicID uuid.UUID) error {
-	if err := q.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
-		ChallengeID: challengeID,
-		TopicID:     topicID,
-	}); err != nil {
-		return fmt.Errorf("linking challenge to topic: %w", err)
 	}
 	return nil
 }

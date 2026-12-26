@@ -62,6 +62,7 @@ func newFixture(t *testing.T) *fixture {
 		{"mid assignment", 5, &f.mid},
 	} {
 		challenge, err := db.CreateChallenge(ctx, database.CreateChallengeParams{
+			TopicID:      topic.ID,
 			Assignment:   spec.assignment,
 			StartCode:    "start",
 			TestCode:     "test",
@@ -72,12 +73,6 @@ func newFixture(t *testing.T) *fixture {
 			t.Fatalf("creating challenge: %v", err)
 		}
 		*spec.target = challenge
-		if err := db.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
-			ChallengeID: challenge.ID,
-			TopicID:     topic.ID,
-		}); err != nil {
-			t.Fatalf("linking topic: %v", err)
-		}
 	}
 
 	user, err := db.CreateUser(ctx, database.CreateUserParams{Email: "user@example.com", PasswordHash: "hash"})
@@ -86,8 +81,14 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.userID = user.ID
 
-	// The topic's lesson challenge sets the learner's level prior.
+	// The topic's lesson challenge sets the learner's level prior. It sits
+	// in a topic of its own so the pool under test holds only easy and mid.
+	lessonTopic, err := db.CreateTopic(ctx, "lesson")
+	if err != nil {
+		t.Fatalf("creating lesson topic: %v", err)
+	}
 	lessonChallenge, err := db.CreateChallenge(ctx, database.CreateChallengeParams{
+		TopicID:      lessonTopic.ID,
 		Assignment:   "lesson",
 		StartCode:    "start",
 		TestCode:     "test",
