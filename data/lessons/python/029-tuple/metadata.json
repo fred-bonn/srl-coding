@@ -1,7 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "tuple",
-        "unpacking"
-    ]
+    "topic": "tuple"
 }

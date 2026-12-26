@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "collection-type-hints"
-    ]
+    "topic": "collection-type-hints"
 }

@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "format-specifier"
-    ]
+    "topic": "format-specifier"
 }

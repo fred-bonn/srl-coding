@@ -23,7 +23,7 @@ import (
 type Lesson struct {
 	ID           string
 	Number       int
-	Topics       []string
+	Topic        string
 	Difficulty   int
 	Content      string
 	Assignment   string
@@ -34,7 +34,7 @@ type Lesson struct {
 
 type metadata struct {
 	Difficulty int      `json:"difficulty"`
-	Topics     []string `json:"topics"`
+	Topic      string   `json:"topic"`
 }
 
 func Load(dir string) ([]Lesson, error) {
@@ -71,13 +71,13 @@ func loadLesson(lang, dir string) (Lesson, error) {
 	if err := readFile(filepath.Join(dir, "metadata.json"), &meta); err != nil {
 		return Lesson{}, err
 	}
-	if len(meta.Topics) == 0 {
-		return Lesson{}, fmt.Errorf("no topics in metadata")
+	if meta.Topic == "" {
+		return Lesson{}, fmt.Errorf("no topic in metadata")
 	}
 	lesson := Lesson{
 		ID:         lang + "-" + filepath.Base(dir),
 		Number:     number,
-		Topics:     meta.Topics,
+		Topic:      meta.Topic,
 		Difficulty: meta.Difficulty,
 	}
 	texts, err := readTexts(dir, "lesson.md", "assignment.md", "starter_code.py", "test_code.py", "solution_code.py")
@@ -144,9 +144,9 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 	if err != nil {
 		return fmt.Errorf("creating challenge for lesson %s: %w", lesson.ID, err)
 	}
-	topic, err := q.CreateTopic(ctx, lesson.Topics[0])
+	topic, err := q.CreateTopic(ctx, lesson.Topic)
 	if err != nil {
-		return fmt.Errorf("creating topic %s: %w", lesson.Topics[0], err)
+		return fmt.Errorf("creating topic %s: %w", lesson.Topic, err)
 	}
 	if err := q.CreateLesson(ctx, database.CreateLessonParams{
 		ID:           lesson.ID,
@@ -157,7 +157,7 @@ func createLesson(ctx context.Context, q database.Querier, lesson Lesson) error 
 	}); err != nil {
 		return fmt.Errorf("creating lesson %s: %w", lesson.ID, err)
 	}
-	return linkTopics(ctx, q, challenge.ID, lesson.Topics)
+	return linkTopic(ctx, q, challenge.ID, topic.ID)
 }
 
 func updateLesson(ctx context.Context, q database.Querier, challengeID uuid.UUID, lesson Lesson) error {
@@ -177,21 +177,19 @@ func updateLesson(ctx context.Context, q database.Querier, challengeID uuid.UUID
 	}); err != nil {
 		return fmt.Errorf("updating challenge for lesson %s: %w", lesson.ID, err)
 	}
-	return linkTopics(ctx, q, challengeID, lesson.Topics)
+	topic, err := q.CreateTopic(ctx, lesson.Topic)
+	if err != nil {
+		return fmt.Errorf("creating topic %s: %w", lesson.Topic, err)
+	}
+	return linkTopic(ctx, q, challengeID, topic.ID)
 }
 
-func linkTopics(ctx context.Context, q database.Querier, challengeID uuid.UUID, names []string) error {
-	for _, name := range names {
-		topic, err := q.CreateTopic(ctx, name)
-		if err != nil {
-			return fmt.Errorf("creating topic %s: %w", name, err)
-		}
-		if err := q.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
-			ChallengeID: challengeID,
-			TopicID:     topic.ID,
-		}); err != nil {
-			return fmt.Errorf("linking challenge to topic %s: %w", name, err)
-		}
+func linkTopic(ctx context.Context, q database.Querier, challengeID, topicID uuid.UUID) error {
+	if err := q.EnsureChallengeTopic(ctx, database.EnsureChallengeTopicParams{
+		ChallengeID: challengeID,
+		TopicID:     topicID,
+	}); err != nil {
+		return fmt.Errorf("linking challenge to topic: %w", err)
 	}
 	return nil
 }

@@ -1,7 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "file-reading",
-        "with"
-    ]
+    "topic": "file-reading"
 }

@@ -1,7 +1,4 @@
 {
     "difficulty": 2,
-    "topics": [
-        "default-arguments",
-        "keyword-arguments"
-    ]
+    "topic": "default-arguments"
 }

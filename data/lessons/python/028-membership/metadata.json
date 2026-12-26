@@ -1,6 +1,4 @@
 {
     "difficulty": 2,
-    "topics": [
-        "membership"
-    ]
+    "topic": "membership"
 }

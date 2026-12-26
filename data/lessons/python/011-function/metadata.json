@@ -1,7 +1,4 @@
 {
     "difficulty": 2,
-    "topics": [
-        "function",
-        "return-value"
-    ]
+    "topic": "function"
 }

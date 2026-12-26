@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "string-methods"
-    ]
+    "topic": "string-methods"
 }

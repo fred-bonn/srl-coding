@@ -135,9 +135,8 @@ func TestGenerateChallenge(t *testing.T) {
 		TestCode:     "assert reverse([1, 2]) == [2, 1]",
 		SolutionCode: "def reverse(xs):\n    return xs[::-1]",
 		Difficulty:   5,
-		Topics:       []string{"lists"},
 	}
-	challengeJSON := `{"assignment":"Reverse a list.","starter_code":"def reverse(xs):\n    pass\n","test_code":"assert reverse([1, 2]) == [2, 1]","solution_code":"def reverse(xs):\n    return xs[::-1]","difficulty":5,"topics":["lists"]}`
+	challengeJSON := `{"assignment":"Reverse a list.","starter_code":"def reverse(xs):\n    pass\n","test_code":"assert reverse([1, 2]) == [2, 1]","solution_code":"def reverse(xs):\n    return xs[::-1]","difficulty":5}`
 
 	tests := []struct {
 		name    string
@@ -208,7 +207,7 @@ func TestGenerateChallenge(t *testing.T) {
 			if schema.Name != "challenge" || !schema.Strict {
 				t.Errorf("response_format schema = name %q, strict %v; want name challenge, strict true", schema.Name, schema.Strict)
 			}
-			wantRequired := []string{"assignment", "starter_code", "test_code", "solution_code", "difficulty", "topics"}
+			wantRequired := []string{"assignment", "starter_code", "test_code", "solution_code", "difficulty"}
 			if !reflect.DeepEqual(schema.Schema.Required, wantRequired) {
 				t.Errorf("schema required = %v, want %v", schema.Schema.Required, wantRequired)
 			}

@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "multiple-return-values"
-    ]
+    "topic": "multiple-return-values"
 }

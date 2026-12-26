@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "list-comprehension"
-    ]
+    "topic": "list-comprehension"
 }

@@ -1,7 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "break",
-        "continue"
-    ]
+    "topic": "loop-control"
 }

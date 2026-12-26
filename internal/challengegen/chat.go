@@ -65,7 +65,7 @@ func (g chatGenerator) GenerateChallenge(ctx context.Context, topic string, exis
 		return Challenge{}, fmt.Errorf("parsing generated challenge: %w", err)
 	}
 	if !challenge.valid() {
-		return Challenge{}, errors.New("generated challenge is incomplete: every field must be non-empty and topics must have at least one entry")
+		return Challenge{}, errors.New("generated challenge is incomplete: every field must be non-empty")
 	}
 	return challenge, nil
 }
@@ -83,7 +83,7 @@ func buildPrompt(topic string, existing []string) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString(strings.Replace(template, "{TOPIC}", topic, 1))
+	b.WriteString(strings.ReplaceAll(template, "{TOPIC}", topic))
 	if len(existing) > 0 {
 		b.WriteString("\n\nExisting challenges for this topic: produce one clearly distinct from every one of them, never reusing their scenario, names, or input data.\n")
 		for _, assignment := range existing {
@@ -177,9 +177,8 @@ func challengeResponseFormat() responseFormat {
 					"test_code":     {Type: "string", Description: "A pytest suite importing from main that the solution code must pass"},
 					"solution_code": {Type: "string", Description: "A complete, correct implementation matching the starter_code signatures"},
 					"difficulty":    {Type: "integer", Description: "How hard the challenge is for a beginner-to-intermediate learner, from 1 (easiest) to 10 (hardest)"},
-					"topics":        {Type: "array", Description: "Short, lowercase topic names", Items: &schemaProperty{Type: "string"}},
 				},
-				Required: []string{"assignment", "starter_code", "test_code", "solution_code", "difficulty", "topics"},
+				Required: []string{"assignment", "starter_code", "test_code", "solution_code", "difficulty"},
 			},
 		},
 	}

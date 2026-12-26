@@ -6,12 +6,14 @@ import (
 )
 
 type Challenge struct {
-	Assignment   string   `json:"assignment"`
-	StartCode    string   `json:"starter_code"`
-	TestCode     string   `json:"test_code"`
-	SolutionCode string   `json:"solution_code"`
-	Difficulty   int      `json:"difficulty"`
-	Topics       []string `json:"topics"`
+	Assignment   string `json:"assignment"`
+	StartCode    string `json:"starter_code"`
+	TestCode     string `json:"test_code"`
+	SolutionCode string `json:"solution_code"`
+	Difficulty   int    `json:"difficulty"`
+	// Topic is set for a seeded challenge only. The generator leaves it
+	// empty: a generated challenge belongs to the topic it was asked for.
+	Topic string `json:"topic"`
 }
 
 func (c Challenge) valid() bool {
@@ -19,8 +21,7 @@ func (c Challenge) valid() bool {
 		strings.TrimSpace(c.StartCode) != "" &&
 		strings.TrimSpace(c.TestCode) != "" &&
 		strings.TrimSpace(c.SolutionCode) != "" &&
-		c.Difficulty >= 1 && c.Difficulty <= 10 &&
-		len(c.Topics) > 0
+		c.Difficulty >= 1 && c.Difficulty <= 10
 }
 
 type Generator interface {

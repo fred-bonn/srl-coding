@@ -1,6 +1,4 @@
 {
     "difficulty": 3,
-    "topics": [
-        "dict"
-    ]
+    "topic": "dict"
 }

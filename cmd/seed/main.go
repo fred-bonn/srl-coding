@@ -72,17 +72,15 @@ func seed(db *sql.DB) error {
 		if err != nil {
 			return fmt.Errorf("inserting seed file %s: %w", entry.Name(), err)
 		}
-		for _, name := range challenge.Topics {
-			topic, err := q.CreateTopic(ctx, name)
-			if err != nil {
-				return fmt.Errorf("inserting topic %s: %w", name, err)
-			}
-			if err := q.CreateChallengeTopic(ctx, database.CreateChallengeTopicParams{
-				ChallengeID: inserted.ID,
-				TopicID:     topic.ID,
-			}); err != nil {
-				return fmt.Errorf("linking challenge %s to topic %s: %w", entry.Name(), name, err)
-			}
+		topic, err := q.CreateTopic(ctx, challenge.Topic)
+		if err != nil {
+			return fmt.Errorf("inserting topic %s: %w", challenge.Topic, err)
+		}
+		if err := q.CreateChallengeTopic(ctx, database.CreateChallengeTopicParams{
+			ChallengeID: inserted.ID,
+			TopicID:     topic.ID,
+		}); err != nil {
+			return fmt.Errorf("linking challenge %s to topic %s: %w", entry.Name(), challenge.Topic, err)
 		}
 	}
 	return tx.Commit()

@@ -538,7 +538,6 @@ func (fakeGenerator) GenerateChallenge(ctx context.Context, topic string, existi
 		TestCode:     "test",
 		SolutionCode: "solution",
 		Difficulty:   5,
-		Topics:       []string{topic},
 	}, nil
 }
 

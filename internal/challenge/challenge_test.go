@@ -31,7 +31,6 @@ func (f *fakeGen) GenerateChallenge(ctx context.Context, topic string, existing 
 		TestCode:     "test",
 		SolutionCode: "solution",
 		Difficulty:   5,
-		Topics:       []string{topic},
 	}, nil
 }
 

@@ -11,7 +11,7 @@ Every lesson is a directory with exactly six files:
 |--------------------|------------------------------------------------------|
 | `lesson.md`        | The lesson text: explanation and examples.            |
 | `assignment.md`    | The task the learner must solve, plus restrictions.   |
-| `metadata.json`    | Lesson metadata (difficulty, topics).                 |
+| `metadata.json`    | Lesson metadata (difficulty, topic).                  |
 | `starter_code.py`  | Starting point copied into the learner's `main.py`. For unit lessons, a stub with the signature and `pass` bodies. May provide helper functions, marked with a `# Provided helper:` comment. |
 | `solution_code.py` | A reference solution that passes every test.          |
 | `test_code.py`     | The tests the solution is checked against.            |
@@ -94,14 +94,12 @@ Rules common to both styles:
 ```json
 {
     "difficulty": 1,
-    "topics": [
-        "none"
-    ]
+    "topic": "none"
 }
 ```
 
 - `difficulty`: integer in the range 1-10, giving the lesson's approximate default difficulty relative to the other lessons. A lesson's own challenge uses only 1-3; `CHALLENGES.md` defines what the levels mean.
-- `topics`: lowercase, one entry per introduced type or concept.
+- `topic`: lowercase, equal to the lesson's name, which is its directory name without the number. A lesson has exactly one topic, and its challenge belongs to that topic alone.
 - 4-space indent, matching the existing files.
 
 ## Python Code Style

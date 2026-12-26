@@ -1,7 +1,4 @@
 {
     "difficulty": 2,
-    "topics": [
-        "string-concatenation",
-        "string-repetition"
-    ]
+    "topic": "string-operations"
 }
