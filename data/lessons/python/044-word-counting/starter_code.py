@@ -1,2 +1,0 @@
-def word_counts(text: str) -> dict[str, int]:
-    pass
