@@ -1,0 +1,8 @@
+{
+  "assignment": "Implement the `min_max` function.\n\nRestrictions:\n- `min_max` must return the smallest and the largest value in `numbers` as one pair, smallest first, using the `numbers` parameter.",
+  "starter_code": "def min_max(numbers: list[float]) -> tuple[float, float]:\n    pass",
+  "test_code": "import pytest\n\nfrom main import min_max\n\n\ntest_cases = [\n    ([1.5, -2.0, 3.25], (-2.0, 3.25)),\n    ([5.0, 5.0], (5.0, 5.0)),\n]\n\nvalidation_cases = [\n    pytest.param([7.75], (7.75, 7.75), marks=pytest.mark.validate),\n    pytest.param([0.0, -1.5, 2.5, 0.25], (-1.5, 2.5), marks=pytest.mark.validate),\n]\n\n\n@pytest.mark.parametrize((\"numbers\", \"expected\"), test_cases + validation_cases)\ndef test_min_max(numbers, expected):\n    result = min_max(numbers)\n    print(\"\\n---------------------------------\")\n    print(f\"Inputs: {numbers}\")\n    print(f\"Expected: {expected!r}\")\n    print(f\"Actual:   {result!r}\")\n    assert result == expected, \"your function must return the smallest and largest value, smallest first\"",
+  "solution_code": "def min_max(numbers: list[float]) -> tuple[float, float]:\n    return min(numbers), max(numbers)",
+  "difficulty": 3,
+  "topic": "multiple-return-values"
+}

@@ -1,0 +1,8 @@
+{
+  "assignment": "Implement the `sum_to` function.\n\nRestrictions:\n- `sum_to` must return the sum of all integers from 1 up to and including `n`, using the `n` parameter.\n- `sum_to` must use a `while` loop.",
+  "starter_code": "def sum_to(n: int) -> int:\n    pass",
+  "test_code": "import ast\n\nimport pytest\n\nfrom main import sum_to\n\n\ntest_cases = [\n    (1, 1),\n    (5, 15),\n]\n\nvalidation_cases = [\n    pytest.param(0, 0, marks=pytest.mark.validate),\n    pytest.param(37, 703, marks=pytest.mark.validate),\n    pytest.param(100, 5050, marks=pytest.mark.validate),\n]\n\n\n@pytest.mark.parametrize((\"n\", \"expected\"), test_cases + validation_cases)\ndef test_sum_to(n, expected):\n    result = sum_to(n)\n    print(\"\\n---------------------------------\")\n    print(f\"Inputs: {n}\")\n    print(f\"Expected: {expected}\")\n    print(f\"Actual:   {result}\")\n    assert result == expected, \"your function must add up every integer from 1 to n\"\n\n\n@pytest.mark.validate\ndef test_restrictions():\n    with open(\"main.py\") as f:\n        source = f.read()\n    try:\n        tree = ast.parse(source)\n    except SyntaxError as e:\n        assert False, f\"your code has a syntax error: {e}\"\n    found = any(isinstance(node, ast.While) for node in ast.walk(tree))\n    print(\"\\n---------------------------------\")\n    print(\"Expected: a while loop in your code\")\n    print(f\"Actual:   {'a while loop was used' if found else 'no while loop found'}\")\n    assert found, \"you must use a while loop to add up the numbers\"",
+  "solution_code": "def sum_to(n: int) -> int:\n    total: int = 0\n    i: int = 1\n    while i <= n:\n        total += i\n        i += 1\n    return total",
+  "difficulty": 3,
+  "topic": "while"
+}

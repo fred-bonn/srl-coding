@@ -1,0 +1,8 @@
+{
+  "assignment": "Implement the `align_decimals` function.\n\nRestrictions:\n- `align_decimals` must return the two amounts as two lines, rounded to two decimals, with their decimal points aligned.",
+  "starter_code": "def decimal_width(a: float, b: float) -> int:\n    return max(len(f\"{a:.2f}\"), len(f\"{b:.2f}\"))\n\n\ndef align_decimals(a: float, b: float) -> str:\n    pass",
+  "test_code": "import pytest\n\nfrom main import align_decimals\n\n\ntest_cases = [\n    (149.95, 49.901, \"149.95\\n 49.90\"),\n    (1234.5678, 9.5, \"1234.57\\n   9.50\"),\n]\n\nvalidation_cases = [\n    pytest.param(49.901, 149.95, \" 49.90\\n149.95\", marks=pytest.mark.validate),\n    pytest.param(0.123, 45.6, \" 0.12\\n45.60\", marks=pytest.mark.validate),\n    pytest.param(1.5, 2.5, \"1.50\\n2.50\", marks=pytest.mark.validate),\n]\n\n\n@pytest.mark.parametrize(\n    (\"input1\", \"input2\", \"expected_output\"), test_cases + validation_cases\n)\ndef test_align_decimals(input1, input2, expected_output):\n    result = align_decimals(input1, input2)\n    print(\"\\n---------------------------------\")\n    print(f\"Inputs: {input1}, {input2}\")\n    print(f\"Expected: {expected_output!r}\")\n    print(f\"Actual:   {result!r}\")\n    assert result == expected_output, \"your result must be both amounts rounded to two decimals, aligned on the decimal point\"",
+  "solution_code": "def decimal_width(a: float, b: float) -> int:\n    return max(len(f\"{a:.2f}\"), len(f\"{b:.2f}\"))\n\n\ndef align_decimals(a: float, b: float) -> str:\n    width = decimal_width(a, b)\n    return f\"{a:{width}.2f}\\n{b:{width}.2f}\"",
+  "difficulty": 3,
+  "topic": "format-specifier"
+}

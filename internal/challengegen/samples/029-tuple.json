@@ -1,0 +1,8 @@
+{
+  "assignment": "Implement the `swap` function.\n\nRestrictions:\n- `swap` must return the two arguments in reverse order, using both parameters.",
+  "starter_code": "def swap(a: int, b: int) -> tuple[int, int]:\n    pass",
+  "test_code": "import pytest\n\nfrom main import swap\n\n\ntest_cases = [\n    (1, 2, (2, 1)),\n    (\"a\", \"b\", (\"b\", \"a\")),\n]\n\nvalidation_cases = [\n    pytest.param(0, -5, (-5, 0), marks=pytest.mark.validate),\n    pytest.param(3.5, 2, (2, 3.5), marks=pytest.mark.validate),\n]\n\n\n@pytest.mark.parametrize((\"a\", \"b\", \"expected\"), test_cases + validation_cases)\ndef test_swap(a, b, expected):\n    result = swap(a, b)\n    print(\"\\n---------------------------------\")\n    print(f\"Inputs: {a}, {b}\")\n    print(f\"Expected: {expected!r}\")\n    print(f\"Actual:   {result!r}\")\n    assert result == expected, \"your function must return the two arguments in reverse order\"",
+  "solution_code": "def swap(a: int, b: int) -> tuple[int, int]:\n    return b, a",
+  "difficulty": 3,
+  "topic": "tuple"
+}

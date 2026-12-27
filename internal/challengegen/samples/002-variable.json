@@ -1,0 +1,8 @@
+{
+  "assignment": "Write a Python program that prints `Hello, World!`.\n\nRestrictions:\n\n- You may not change the code below the comment.\n- You may not use `print` directly.",
+  "starter_code": "\n\n# Don't touch below this line\n\nprint(hello)",
+  "test_code": "import subprocess\nimport sys\n\nimport pytest\n\nMARKER = \"# Don't touch below this line\"\n\n# The exact code below the marker in the starter, which the user must leave untouched.\nFIXED_CODE = \"\\n\\nprint(hello)\\n\"\n\n\ndef test_prints_hello_world():\n    result = subprocess.run([sys.executable, \"main.py\"], capture_output=True, text=True)\n    output = result.stdout.lower()\n    print(\"\\n---------------------------------\")\n    print('Expected: \"hello\" and \"world\" in the output')\n    print(f\"Actual:   {output!r}\")\n    assert \"hello\" in output, \"your output must contain the word 'hello'\"\n    assert \"world\" in output, \"your output must contain the word 'world'\"\n\n\n@pytest.mark.validate\ndef test_restrictions():\n    with open(\"main.py\") as f:\n        source = f.read()\n    above, _, below = source.partition(MARKER)\n    print(\"\\n---------------------------------\")\n    print(f\"Expected: no 'print' above the marker, code below the marker unchanged: {FIXED_CODE!r}\")\n    print(f\"Actual:   code below the marker: {below!r}\")\n    assert \"print\" not in above, \"you may not use print\"\n    assert below == FIXED_CODE, \"do not change the code below the comment\"",
+  "solution_code": "hello = \"Hello, World!\"\n\n# Don't touch below this line\n\nprint(hello)",
+  "difficulty": 1,
+  "topic": "variable"
+}

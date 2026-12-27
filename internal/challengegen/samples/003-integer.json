@@ -1,0 +1,8 @@
+{
+  "assignment": "Write a Python program that prints `42`.\n\nRestrictions:\n\n- You may not use strings.",
+  "starter_code": "",
+  "test_code": "import ast\nimport subprocess\nimport sys\n\nimport pytest\n\n\ndef test_prints_42():\n    result = subprocess.run([sys.executable, \"main.py\"], capture_output=True, text=True)\n    output = result.stdout.lower()\n    print(\"\\n---------------------------------\")\n    print('Expected: \"42\" in the output')\n    print(f\"Actual:   {output!r}\")\n    assert \"42\" in output, \"your output must contain the number 42\"\n\n\n@pytest.mark.validate\ndef test_no_strings():\n    with open(\"main.py\") as f:\n        source = f.read()\n    try:\n        tree = ast.parse(source)\n    except SyntaxError as e:\n        assert False, f\"your code has a syntax error: {e}\"\n    print(\"\\n---------------------------------\")\n    print(\"Expected: no string literal anywhere in the code\")\n    print(f\"Actual:   {source!r}\")\n    for node in ast.walk(tree):\n        if isinstance(node, ast.Constant) and isinstance(node.value, str):\n            assert False, f\"you may not use strings (line {node.lineno})\"",
+  "solution_code": "number = 42\nprint(number)",
+  "difficulty": 1,
+  "topic": "integer"
+}

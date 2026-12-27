@@ -1,0 +1,8 @@
+{
+  "assignment": "Implement the `hello_world` function.\n\nRestrictions:\n- `hello_world` must return the string `'Hello, World!'`.",
+  "starter_code": "def hello_world() -> str:\n    pass",
+  "test_code": "import pytest\n\nfrom main import hello_world\n\n\ndef test_hello_world_greets():\n    output = str(hello_world()).lower()\n    print(\"\\n---------------------------------\")\n    print('Expected: \"hello\" and \"world\" in the returned string, in that order')\n    print(f\"Actual:   {output!r}\")\n    assert \"hello\" in output, \"your function must return a string containing 'hello'\"\n    assert \"world\" in output, \"your function must return a string containing 'world'\"\n    assert output.index(\"hello\") < output.index(\"world\"), \"'hello' must come before 'world' in your returned string\"\n\n\n@pytest.mark.validate\ndef test_hello_world_returns_exact_string():\n    result = hello_world()\n    print(\"\\n---------------------------------\")\n    print(\"Expected: 'Hello, World!'\")\n    print(f\"Actual:   {result!r}\")\n    assert result == \"Hello, World!\", \"your function must return 'Hello, World!'\"",
+  "solution_code": "def hello_world() -> str:\n    return \"Hello, World!\"",
+  "difficulty": 2,
+  "topic": "function"
+}
