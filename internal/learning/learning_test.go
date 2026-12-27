@@ -97,7 +97,9 @@ func (f *fixture) view(t *testing.T) TodayView {
 	return view
 }
 
-// doDay finishes all of the day's work: the lesson plus every queued topic.
+// doDay finishes one day's work: the lesson plus every attempt the day
+// arrives with. It must not re-poll: polling jumps the test user to the
+// next work day.
 func (f *fixture) doDay(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
@@ -107,17 +109,10 @@ func (f *fixture) doDay(t *testing.T) {
 			t.Fatalf("completing lesson: %v", err)
 		}
 	}
-	for len(view.Queue) > 0 {
-		for _, item := range view.Queue {
-			attempt, err := f.svc.StartAttempt(ctx, f.user.ID, f.challengeOf[uuid.MustParse(item.TopicID)])
-			if err != nil {
-				t.Fatalf("starting attempt for %s: %v", item.Name, err)
-			}
-			if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60); err != nil {
-				t.Fatalf("submitting attempt for %s: %v", item.Name, err)
-			}
+	for _, attempt := range view.OpenAttempts {
+		if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60); err != nil {
+			t.Fatalf("submitting attempt %s: %v", attempt.ID, err)
 		}
-		view = f.view(t)
 	}
 }
 
@@ -209,7 +204,7 @@ func TestTestUserJumpsBreakpoints(t *testing.T) {
 	}
 }
 
-func TestTestUserCurriculumDone(t *testing.T) {
+func TestTestUserReviewsContinueAfterCurriculum(t *testing.T) {
 	f := newFixture(t, true)
 	for i := 0; i < 3; i++ {
 		f.doDay(t)
@@ -218,8 +213,12 @@ func TestTestUserCurriculumDone(t *testing.T) {
 	if view.Lesson != nil {
 		t.Fatalf("curriculum should be done, got %+v", view.Lesson)
 	}
-	if !view.DoneForToday {
-		t.Fatal("expected done for today after curriculum")
+	if view.DoneForToday {
+		t.Fatal("reviews should continue after the curriculum")
+	}
+	// Lesson 3's topic was introduced on the last day: due the next.
+	if len(view.Queue) != 1 || view.Queue[0].TopicID != f.topicIDs[2].String() {
+		t.Fatalf("expected lesson 3's topic due for review, got %+v", view.Queue)
 	}
 }
 

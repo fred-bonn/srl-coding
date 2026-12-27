@@ -100,15 +100,20 @@ func endOfDay(t time.Time) time.Time {
 	return dayStart(t).AddDate(0, 0, 1)
 }
 
+// maxJumps bounds the test-user day search: over a year of days, so any
+// reachable review day is found, while a user without any topics cannot
+// loop forever.
+const maxJumps = 400
+
 func (s *Service) Today(ctx context.Context, userID uuid.UUID) (TodayView, error) {
-	for {
+	for jumps := 0; ; jumps++ {
 		now := s.userNow(userID)
-		view, work, curriculumDone, err := s.today(ctx, userID, now)
+		view, work, err := s.today(ctx, userID, now)
 		if err != nil {
 			return TodayView{}, err
 		}
 		view.DoneForToday = !work
-		if work || !s.isTest(userID) || curriculumDone {
+		if work || !s.isTest(userID) || jumps >= maxJumps {
 			return view, nil
 		}
 		// Breakpoint reached: the test user jumps to the next day.
@@ -116,18 +121,17 @@ func (s *Service) Today(ctx context.Context, userID uuid.UUID) (TodayView, error
 	}
 }
 
-func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (TodayView, bool, bool, error) {
+func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (TodayView, bool, error) {
 	lesson, lessonErr := s.db.GetCurrentLesson(ctx, userID)
 	if lessonErr != nil && !errors.Is(lessonErr, sql.ErrNoRows) {
-		return TodayView{}, false, false, fmt.Errorf("loading current lesson: %w", lessonErr)
+		return TodayView{}, false, fmt.Errorf("loading current lesson: %w", lessonErr)
 	}
-	curriculumDone := errors.Is(lessonErr, sql.ErrNoRows)
 	completedToday, err := s.db.HasCompletedLessonToday(ctx, database.HasCompletedLessonTodayParams{
 		UserID:      userID,
 		CompletedAt: dayStart(now),
 	})
 	if err != nil {
-		return TodayView{}, false, false, fmt.Errorf("checking lesson progress: %w", err)
+		return TodayView{}, false, fmt.Errorf("checking lesson progress: %w", err)
 	}
 
 	view := TodayView{Queue: []QueueItem{}, OpenAttempts: []AttemptView{}}
@@ -135,14 +139,14 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 	if showLesson {
 		challenge, err := s.db.GetChallenge(ctx, lesson.ChallengeID)
 		if err != nil {
-			return TodayView{}, false, false, fmt.Errorf("loading lesson challenge: %w", err)
+			return TodayView{}, false, fmt.Errorf("loading lesson challenge: %w", err)
 		}
 		if err := s.db.EnsureUserTopic(ctx, database.EnsureUserTopicParams{
 			UserID:  userID,
 			TopicID: lesson.TopicID,
 			DueAt:   dayStart(now),
 		}); err != nil {
-			return TodayView{}, false, false, fmt.Errorf("introducing lesson topic: %w", err)
+			return TodayView{}, false, fmt.Errorf("introducing lesson topic: %w", err)
 		}
 		view.Lesson = &LessonView{
 			ID:          lesson.ID,
@@ -158,7 +162,7 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 		DueAt:  endOfDay(now),
 	})
 	if err != nil {
-		return TodayView{}, false, false, fmt.Errorf("listing due topics: %w", err)
+		return TodayView{}, false, fmt.Errorf("listing due topics: %w", err)
 	}
 	for _, topic := range due {
 		view.Queue = append(view.Queue, QueueItem{TopicID: topic.ID.String(), Name: topic.Name})
@@ -176,14 +180,14 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 			continue
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
-			return TodayView{}, false, false, fmt.Errorf("loading open attempt: %w", err)
+			return TodayView{}, false, fmt.Errorf("loading open attempt: %w", err)
 		}
 		_, _ = s.StartTopicAttempt(ctx, userID, topic.ID)
 	}
 
 	open, err := s.db.ListOpenAttempts(ctx, userID)
 	if err != nil {
-		return TodayView{}, false, false, fmt.Errorf("listing open attempts: %w", err)
+		return TodayView{}, false, fmt.Errorf("listing open attempts: %w", err)
 	}
 	for _, attempt := range open {
 		view.OpenAttempts = append(view.OpenAttempts, AttemptView{
@@ -195,7 +199,7 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 	}
 
 	work := view.Lesson != nil || len(view.Queue) > 0
-	return view, work, curriculumDone, nil
+	return view, work, nil
 }
 
 func (s *Service) StartAttempt(ctx context.Context, userID, challengeID uuid.UUID) (AttemptView, error) {
