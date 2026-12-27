@@ -367,3 +367,25 @@ go run ./cmd/cli day                                 # resync; test users jump
 ```
 
 Responses are printed as indented JSON; errors as `status: body`.
+
+## Testing
+
+Unit tests need neither a database nor Docker:
+
+```
+make seed   # optional: fresh content and users, for a from-scratch walk
+go test ./...
+```
+
+The curriculum harness walks a test user through every lesson against
+a real server and the Docker sandbox, submitting each challenge's
+reference solution and reporting every failure:
+
+```
+make curriculum-test
+```
+
+It boots its own server with a scrubbed environment — no generator API
+keys — so no LLM is called and no credits are spent; reviews reuse
+existing challenges. The walk finishes after the last lesson's first
+review day and exits non-zero if any reference solution fails.
