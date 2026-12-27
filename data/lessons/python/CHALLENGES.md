@@ -14,7 +14,7 @@ To build the prompt for a challenge, include:
 2. Exactly one of the three difficulty sections, the one that contains the target difficulty: [1-3](#difficulty-1-3), [4-6](#difficulty-4-6), or [7-10](#difficulty-7-10).
 
 Leave the other two difficulty sections out, so the prompt describes only the difficulty that was asked for.
-The challenges that belong to the lessons themselves are always in the range 1-3.
+A lesson's own challenge is classified the same way, from its reference solution, on the full 1-10 scale.
 
 ## Rules for Every Challenge
 
