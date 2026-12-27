@@ -83,6 +83,9 @@ func requireConfig(input any) {
   change.
 - Authenticated routes read the user via `auth.UserFromContext`; never
   parse the session token yourself.
+- The architecture reference lives in
+  `~/.opencode/plan/srl-coding-architecture.md`. Schema changes,
+  endpoint changes, and new subsystems update it in the same change.
 
 ## Schema changes and the seed command
 
