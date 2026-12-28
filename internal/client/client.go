@@ -21,9 +21,10 @@ func New(addr string) *Client {
 }
 
 type LessonView struct {
-	ID      string `json:"id"`
-	Number  int    `json:"number"`
-	Content string `json:"content"`
+	ID          string `json:"id"`
+	Number      int    `json:"number"`
+	Content     string `json:"content"`
+	ChallengeID string `json:"challenge_id"`
 }
 
 type AttemptView struct {

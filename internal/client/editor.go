@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -20,9 +19,7 @@ func RunEditor(attemptID string) (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := editor.cmd.Wait(); err != nil && editor.cmd.ProcessState == nil {
-		return 0, err
-	}
+	<-editor.done
 	return time.Since(editor.begin).Seconds(), nil
 }
 
@@ -30,6 +27,7 @@ func RunEditor(attemptID string) (float64, error) {
 type Editor struct {
 	cmd   *exec.Cmd
 	begin time.Time
+	done  chan struct{}
 }
 
 // StartEditor launches the user's editor on the attempt's work file.
@@ -45,22 +43,26 @@ func StartEditor(attemptID string) (*Editor, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("launching editor: %w", err)
 	}
-	return &Editor{cmd: cmd, begin: time.Now()}, nil
+	editor := &Editor{cmd: cmd, begin: time.Now(), done: make(chan struct{})}
+	go func() {
+		_ = cmd.Wait() // reap, so Running detects the exit immediately
+		close(editor.done)
+	}()
+	return editor, nil
 }
 
 // Running reports whether the editor process is still alive.
 func (e *Editor) Running() bool {
-	if e == nil || e.cmd.ProcessState != nil {
+	select {
+	case <-e.done:
 		return false
+	default:
+		return true
 	}
-	// A killed process keeps a nil ProcessState until Wait; probe it.
-	return e.cmd.Process.Signal(syscall.Signal(0)) == nil
 }
 
 // Finish returns the seconds the editor ran.
 func (e *Editor) Finish() float64 {
-	if e == nil {
-		return 0
-	}
+	<-e.done
 	return time.Since(e.begin).Seconds()
 }
