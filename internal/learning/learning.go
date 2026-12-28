@@ -66,10 +66,10 @@ type QueueItem struct {
 }
 
 type AttemptView struct {
-	ID           string `json:"id"`
-	ChallengeID  string `json:"challenge_id"`
-	Assignment   string `json:"assignment"`
-	Code         string `json:"code"`
+	ID            string `json:"id"`
+	ChallengeID   string `json:"challenge_id"`
+	Assignment    string `json:"assignment"`
+	Code          string `json:"code"`
 	LessonContent string `json:"lesson_content"`
 }
 
