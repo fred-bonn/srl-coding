@@ -4,58 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
-	"time"
+
+	"github.com/fred-bonn/srlcode/internal/client"
 )
 
 const defaultAddr = "http://localhost:8080"
-
-type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type codeRequest struct {
-	Code string `json:"code"`
-}
-
-type submitRequest struct {
-	Code            string `json:"code"`
-	DurationSeconds int32  `json:"duration_seconds"`
-}
-
-type attemptState struct {
-	ActiveSeconds float64 `json:"active_seconds"`
-}
-
-type stateFile struct {
-	Attempts map[string]attemptState `json:"attempts"`
-}
-
-type todayView struct {
-	Lesson *struct {
-		ID      string `json:"id"`
-		Number  int    `json:"number"`
-		Content string `json:"content"`
-	} `json:"lesson"`
-	Queue []struct {
-		TopicID string `json:"topic_id"`
-		Name    string `json:"name"`
-	} `json:"queue"`
-	OpenAttempts []struct {
-		ID          string `json:"id"`
-		ChallengeID string `json:"challenge_id"`
-		Assignment  string `json:"assignment"`
-		Code        string `json:"code"`
-	} `json:"open_attempts"`
-	DoneForToday bool `json:"done_for_today"`
-}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -77,7 +33,7 @@ func main() {
 	case "submit":
 		err = submitAttempt(os.Args[2:])
 	case "lesson":
-		err = call(mustToken(), "POST", "/lessons/complete", nil)
+		err = connect().CompleteLesson()
 	default:
 		usage()
 		os.Exit(2)
@@ -102,60 +58,61 @@ commands:
   lesson                    marks the day's lesson as completed
 
 environment:
-  SRL_ADDR    server address (default `+defaultAddr+`)
-  SRL_SESSION session token file (default ~/.config/srlcode/session)
-  SRL_STATE   solve-session state file (default ~/.config/srlcode/state.json)
-  SRL_WORKDIR local challenge files (default ~/.config/srlcode/work)
-  EDITOR      editor opened by start
+  SRL_ADDR     server address (default `+defaultAddr+`)
+  SRL_SESSION  session token file (default ~/.config/srlcode/session)
+  SRL_STATE    solve-session state file (default ~/.config/srlcode/state.json)
+  SRL_WORKDIR  local challenge files (default ~/.config/srlcode/work)
+  EDITOR       editor opened by start; the process must live while
+               editing (GUI editors wait-style, e.g. 'code --wait')
 `)
+}
+
+func connect() *client.Client {
+	c := client.New(addr())
+	token, err := client.ReadToken()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error: not logged in; run: cli login <email> <password>")
+		os.Exit(1)
+	}
+	c.Token = token
+	return c
+}
+
+func addr() string {
+	if a := os.Getenv("SRL_ADDR"); a != "" {
+		return a
+	}
+	return defaultAddr
 }
 
 func register(args []string) error {
 	if len(args) != 2 {
 		return fmt.Errorf("usage: cli register <email> <password>")
 	}
-	body, err := json.Marshal(loginRequest{Email: args[0], Password: args[1]})
-	if err != nil {
-		return err
-	}
-	return call("", "POST", "/auth/register", body)
+	return client.New(addr()).Register(args[0], args[1])
 }
 
 func login(args []string) error {
 	if len(args) != 2 {
 		return fmt.Errorf("usage: cli login <email> <password>")
 	}
-	body, err := json.Marshal(loginRequest{Email: args[0], Password: args[1]})
-	if err != nil {
+	c := client.New(addr())
+	if err := c.Login(args[0], args[1]); err != nil {
 		return err
 	}
-	raw, err := exchange("", "POST", "/auth/login", body)
-	if err != nil {
+	if err := client.WriteToken(c.Token); err != nil {
 		return err
 	}
-	var res struct {
-		Token string `json:"token"`
-	}
-	if err := json.Unmarshal(raw, &res); err != nil {
-		return fmt.Errorf("parsing login response: %w", err)
-	}
-	if err := writeToken(res.Token); err != nil {
-		return err
-	}
-	fmt.Printf("logged in, session saved to %s\n\n", sessionPath())
+	fmt.Printf("logged in, session saved to %s\n\n", client.SessionPath())
 	return day()
 }
 
 // day fetches the day's work, stores a local solve file and a session
 // entry for every open attempt, and prints the lesson and challenges.
 func day() error {
-	raw, err := exchange(mustToken(), "GET", "/today", nil)
+	view, err := connect().Today()
 	if err != nil {
 		return err
-	}
-	var view todayView
-	if err := json.Unmarshal(raw, &view); err != nil {
-		return fmt.Errorf("parsing today: %w", err)
 	}
 
 	if view.Lesson != nil {
@@ -168,26 +125,20 @@ func day() error {
 		return nil
 	}
 
-	state := loadState()
+	state := client.LoadState()
 	for _, attempt := range view.OpenAttempts {
-		path := workPath(attempt.ID)
-		if _, err := os.Stat(path); os.IsNotExist(err) {
-			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-				return err
-			}
-			if err := os.WriteFile(path, []byte(attempt.Code), 0o644); err != nil {
-				return err
-			}
+		if err := client.WriteWork(attempt.ID, attempt.Code); err != nil {
+			return err
 		}
 		if _, ok := state.Attempts[attempt.ID]; !ok {
-			state.Attempts[attempt.ID] = attemptState{}
+			state.Attempts[attempt.ID] = client.AttemptState{}
 		}
 		fmt.Printf("  %s  %s\n", attempt.ID[:8], firstLine(attempt.Assignment))
 	}
 	if len(view.OpenAttempts) > 0 {
 		fmt.Println("\nstart one with: cli start <attempt_id>")
 	}
-	return saveState(state)
+	return state.Save()
 }
 
 // start opens the attempt's local file in $EDITOR and tracks active
@@ -198,40 +149,27 @@ func start(args []string) error {
 		return fmt.Errorf("usage: cli start <attempt_id>")
 	}
 	attemptID := args[0]
-	state := loadState()
+	state := client.LoadState()
 	if _, ok := state.Attempts[attemptID]; !ok {
 		return fmt.Errorf("no solve session for this attempt; run: cli day")
 	}
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		return fmt.Errorf("set $EDITOR to your preferred editor")
+	elapsed, err := client.RunEditor(attemptID)
+	if err != nil {
+		return err
 	}
-
-	path := workPath(attemptID)
-	begin := time.Now()
-	cmd := exec.Command(editor, path)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	runErr := cmd.Run()
 
 	entry := state.Attempts[attemptID]
-	entry.ActiveSeconds += time.Since(begin).Seconds()
+	entry.ActiveSeconds += elapsed
 	state.Attempts[attemptID] = entry
-	if err := saveState(state); err != nil {
+	if err := state.Save(); err != nil {
 		return err
-	}
-	if runErr != nil {
-		fmt.Fprintf(os.Stderr, "warning: editor exited with: %v\n", runErr)
 	}
 
-	code, err := os.ReadFile(path)
+	code, err := client.ReadWork(attemptID)
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(codeRequest{Code: string(code)})
-	if err != nil {
-		return err
-	}
-	if _, err := exchange(mustToken(), "PUT", "/attempts/"+attemptID+"/code", body); err != nil {
+	if err := connect().SaveCode(attemptID, code); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: could not sync code to the server: %v\n", err)
 	}
 	fmt.Printf("%.0fs of active solving time\n", entry.ActiveSeconds)
@@ -242,15 +180,16 @@ func runAttempt(args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("usage: cli run <attempt_id>")
 	}
-	code, err := readWork(args[0])
+	code, err := client.ReadWork(args[0])
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(codeRequest{Code: code})
+	report, err := connect().Run(args[0], code)
 	if err != nil {
 		return err
 	}
-	return call(mustToken(), "POST", "/attempts/"+args[0]+"/run", body)
+	printJSON(report)
+	return nil
 }
 
 func submitAttempt(args []string) error {
@@ -258,166 +197,44 @@ func submitAttempt(args []string) error {
 		return fmt.Errorf("usage: cli submit <attempt_id>")
 	}
 	attemptID := args[0]
-	code, err := readWork(attemptID)
+	code, err := client.ReadWork(attemptID)
 	if err != nil {
 		return err
 	}
 
 	duration := int32(0)
-	state := loadState()
+	state := client.LoadState()
 	if entry, ok := state.Attempts[attemptID]; ok {
 		duration = int32(math.Round(entry.ActiveSeconds))
 		delete(state.Attempts, attemptID)
-		if err := saveState(state); err != nil {
+		if err := state.Save(); err != nil {
 			return err
 		}
 	}
 
-	body, err := json.Marshal(submitRequest{Code: code, DurationSeconds: duration})
+	report, err := connect().Submit(attemptID, code, duration)
 	if err != nil {
 		return err
 	}
-	if err := call(mustToken(), "POST", "/attempts/"+attemptID+"/submit", body); err != nil {
-		return err
-	}
-	if err := os.Remove(workPath(attemptID)); err != nil {
+	printJSON(report)
+	if err := os.Remove(client.WorkPath(attemptID)); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: could not remove the local file: %v\n", err)
 	}
 	fmt.Println("session closed")
 	return nil
 }
 
-func readWork(attemptID string) (string, error) {
-	code, err := os.ReadFile(workPath(attemptID))
-	if os.IsNotExist(err) {
-		return "", fmt.Errorf("no local file for this attempt; run: cli day")
-	}
-	return string(code), err
-}
-
-func call(token, method, path string, body []byte) error {
-	raw, err := exchange(token, method, path, body)
+func printJSON(v any) {
+	raw, err := json.Marshal(v)
 	if err != nil {
-		return err
+		return
 	}
-	if len(raw) > 0 {
-		var indented bytes.Buffer
-		if json.Indent(&indented, raw, "", "  ") == nil {
-			fmt.Println(indented.String())
-		} else {
-			fmt.Println(string(raw))
-		}
+	var indented bytes.Buffer
+	if json.Indent(&indented, raw, "", "  ") == nil {
+		fmt.Println(indented.String())
+	} else {
+		fmt.Println(string(raw))
 	}
-	return nil
-}
-
-func exchange(token, method, path string, body []byte) ([]byte, error) {
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-	req, err := http.NewRequest(method, addr()+path, reader)
-	if err != nil {
-		return nil, err
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, err
-	}
-	if res.StatusCode >= 300 {
-		return nil, fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(raw)))
-	}
-	return raw, nil
-}
-
-func addr() string {
-	if a := os.Getenv("SRL_ADDR"); a != "" {
-		return a
-	}
-	return defaultAddr
-}
-
-func configDir() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "."
-	}
-	return filepath.Join(dir, "srlcode")
-}
-
-func sessionPath() string {
-	if p := os.Getenv("SRL_SESSION"); p != "" {
-		return p
-	}
-	return filepath.Join(configDir(), "session")
-}
-
-func writeToken(token string) error {
-	if err := os.MkdirAll(filepath.Dir(sessionPath()), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(sessionPath(), []byte(token), 0o600)
-}
-
-func mustToken() string {
-	raw, err := os.ReadFile(sessionPath())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "error: not logged in; run: cli login <email> <password>")
-		os.Exit(1)
-	}
-	return strings.TrimSpace(string(raw))
-}
-
-func statePath() string {
-	if p := os.Getenv("SRL_STATE"); p != "" {
-		return p
-	}
-	return filepath.Join(configDir(), "state.json")
-}
-
-func workPath(attemptID string) string {
-	if d := os.Getenv("SRL_WORKDIR"); d != "" {
-		return filepath.Join(d, attemptID+".py")
-	}
-	return filepath.Join(configDir(), "work", attemptID+".py")
-}
-
-func loadState() *stateFile {
-	state := &stateFile{Attempts: map[string]attemptState{}}
-	raw, err := os.ReadFile(statePath())
-	if err != nil {
-		return state
-	}
-	if err := json.Unmarshal(raw, state); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: ignoring unreadable state file %s: %v\n", statePath(), err)
-		return &stateFile{Attempts: map[string]attemptState{}}
-	}
-	if state.Attempts == nil {
-		state.Attempts = map[string]attemptState{}
-	}
-	return state
-}
-
-func saveState(state *stateFile) error {
-	if err := os.MkdirAll(filepath.Dir(statePath()), 0o700); err != nil {
-		return err
-	}
-	raw, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(statePath(), raw, 0o600)
 }
 
 func firstLine(s string) string {
