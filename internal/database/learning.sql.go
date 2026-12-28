@@ -357,7 +357,7 @@ func (q *Queries) ListDueUserTopics(ctx context.Context, arg ListDueUserTopicsPa
 }
 
 const listOpenAttempts = `-- name: ListOpenAttempts :many
-SELECT r.id, r.code, r.started_at, c.id AS challenge_id, c.assignment
+SELECT r.id, r.code, r.started_at, c.id AS challenge_id, c.assignment, c.topic_id
 FROM user_reviews r
 JOIN challenges c ON c.id = r.challenge_id
 WHERE r.user_id = $1 AND r.correct IS NULL
@@ -370,6 +370,7 @@ type ListOpenAttemptsRow struct {
 	StartedAt   time.Time
 	ChallengeID uuid.UUID
 	Assignment  string
+	TopicID     uuid.UUID
 }
 
 func (q *Queries) ListOpenAttempts(ctx context.Context, userID uuid.UUID) ([]ListOpenAttemptsRow, error) {
@@ -387,6 +388,7 @@ func (q *Queries) ListOpenAttempts(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.StartedAt,
 			&i.ChallengeID,
 			&i.Assignment,
+			&i.TopicID,
 		); err != nil {
 			return nil, err
 		}

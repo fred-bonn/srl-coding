@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `multiplication_table` function.
 
 Restrictions:

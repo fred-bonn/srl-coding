@@ -306,6 +306,7 @@ func (d *DB) ListOpenAttempts(ctx context.Context, userID uuid.UUID) ([]database
 			StartedAt:   attempt.StartedAt,
 			ChallengeID: challenge.ID,
 			Assignment:  challenge.Assignment,
+			TopicID:     challenge.TopicID,
 		})
 	}
 	sort.Slice(open, func(i, j int) bool { return open[i].StartedAt.Before(open[j].StartedAt) })

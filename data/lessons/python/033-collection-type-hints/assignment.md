@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `merge_counts` function.
 
 Restrictions:

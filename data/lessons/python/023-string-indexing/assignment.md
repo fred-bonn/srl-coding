@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `initials` function.
 
 Restrictions:

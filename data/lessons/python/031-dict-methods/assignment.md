@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `stock_label` function.
 
 Restrictions:

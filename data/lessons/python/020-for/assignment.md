@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `count_char` function.
 
 Restrictions:

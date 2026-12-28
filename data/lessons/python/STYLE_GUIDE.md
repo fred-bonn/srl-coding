@@ -53,6 +53,7 @@ Restrictions:
 ```
 
 - One task sentence, then an optional `Restrictions:` list.
+- Files start with a `# Assignment` header, followed by a blank line.
 - In unit lessons the restriction states the expected result, with `[NAME]`-style placeholders for the parts the learner must fill in.
 - **Every restriction must map to at least one test.** A restriction the tests do not enforce is not a restriction; either enforce it or drop it.
 - Files end with a trailing newline.

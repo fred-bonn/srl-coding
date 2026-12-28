@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `write_greeting` function.
 
 Restrictions:

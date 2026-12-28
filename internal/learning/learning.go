@@ -66,10 +66,11 @@ type QueueItem struct {
 }
 
 type AttemptView struct {
-	ID          string `json:"id"`
-	ChallengeID string `json:"challenge_id"`
-	Assignment  string `json:"assignment"`
-	Code        string `json:"code"`
+	ID           string `json:"id"`
+	ChallengeID  string `json:"challenge_id"`
+	Assignment   string `json:"assignment"`
+	Code         string `json:"code"`
+	LessonContent string `json:"lesson_content"`
 }
 
 type TodayView struct {
@@ -190,11 +191,20 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 		return TodayView{}, false, fmt.Errorf("listing open attempts: %w", err)
 	}
 	for _, attempt := range open {
+		// The lesson that introduced the attempt's topic, for clients
+		// that offer it as an expandable refresher.
+		lessonContent := ""
+		if lesson, lessonErr := s.db.GetLessonByTopic(ctx, attempt.TopicID); lessonErr == nil {
+			lessonContent = lesson.Content
+		} else if !errors.Is(lessonErr, sql.ErrNoRows) {
+			return TodayView{}, false, fmt.Errorf("loading topic lesson: %w", lessonErr)
+		}
 		view.OpenAttempts = append(view.OpenAttempts, AttemptView{
-			ID:          attempt.ID.String(),
-			ChallengeID: attempt.ChallengeID.String(),
-			Assignment:  attempt.Assignment,
-			Code:        attempt.Code,
+			ID:            attempt.ID.String(),
+			ChallengeID:   attempt.ChallengeID.String(),
+			Assignment:    attempt.Assignment,
+			Code:          attempt.Code,
+			LessonContent: lessonContent,
 		})
 	}
 

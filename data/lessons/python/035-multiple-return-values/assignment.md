@@ -1,3 +1,5 @@
+# Assignment
+
 Implement the `min_max` function.
 
 Restrictions:

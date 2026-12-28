@@ -31,7 +31,7 @@ SET correct = $2, duration_seconds = $3, completed_at = $4
 WHERE id = $1 AND correct IS NULL;
 
 -- name: ListOpenAttempts :many
-SELECT r.id, r.code, r.started_at, c.id AS challenge_id, c.assignment
+SELECT r.id, r.code, r.started_at, c.id AS challenge_id, c.assignment, c.topic_id
 FROM user_reviews r
 JOIN challenges c ON c.id = r.challenge_id
 WHERE r.user_id = $1 AND r.correct IS NULL
