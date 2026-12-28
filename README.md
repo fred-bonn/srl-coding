@@ -151,6 +151,8 @@ lesson on the next calendar day, test users immediately.
                 challenge_id: <String: challenge ID>,
                 assignment: <String: assignment text>,
                 code: <String: last saved editor state>,
+                lesson_content: <String: the lesson.md of the
+                    challenge's topic, as a refresher>,
             },
         done_for_today: <Boolean: no work left today>,
     }
@@ -367,6 +369,28 @@ go run ./cmd/cli day                                 # resync; test users jump
 ```
 
 Responses are printed as indented JSON; errors as `status: body`.
+
+## TUI
+
+`cmd/tui` is the terminal client for learners:
+
+```
+go run ./cmd/tui
+```
+
+Register and log in (`ctrl+t` toggles between the two), and the day's
+work arrives: the current lesson plus whatever the spaced repetition
+produced. Opening an item shows the lesson and assignment rendered as
+markdown. `s` opens the challenge's starter code in `$EDITOR` — the
+timer runs while the editor process is open, and run and submit are
+available; closing the editor greys them out until `s` resumes it. `r`
+runs the code against the hidden tests and shows the report, `u`
+submits it, and `l` (in a lesson) marks the lesson completed. In
+challenge reviews the assignment comes first and the topic's lesson is
+folded away behind `e` as an expandable refresher.
+
+The TUI shares `SRL_ADDR`, `SRL_SESSION`, `SRL_STATE`, `SRL_WORKDIR`,
+and `EDITOR` with the CLI, so the two clients are interchangeable.
 
 ## Testing
 
