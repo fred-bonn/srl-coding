@@ -18,7 +18,6 @@ func (s *Service) Routes() http.Handler {
 	mux.HandleFunc("PUT /attempts/{id}/code", s.handleSaveCode)
 	mux.HandleFunc("POST /attempts/{id}/run", s.handleRunAttempt)
 	mux.HandleFunc("POST /attempts/{id}/submit", s.handleSubmitAttempt)
-	mux.HandleFunc("POST /lessons/complete", s.handleCompleteLesson)
 	return mux
 }
 
@@ -178,22 +177,6 @@ func respondAttemptError(w http.ResponseWriter, err error) {
 		httpx.RespondWithError(w, http.StatusConflict, err.Error(), nil)
 	default:
 		httpx.RespondWithError(w, http.StatusInternalServerError, "internal error", err)
-	}
-}
-
-func (s *Service) handleCompleteLesson(w http.ResponseWriter, r *http.Request) {
-	userID, ok := authenticated(w, r)
-	if !ok {
-		return
-	}
-	err := s.CompleteLesson(r.Context(), userID)
-	switch {
-	case errors.Is(err, ErrLessonAlreadyDoneToday), errors.Is(err, ErrCurriculumDone):
-		httpx.RespondWithError(w, http.StatusConflict, err.Error(), nil)
-	case err != nil:
-		httpx.RespondWithError(w, http.StatusInternalServerError, "internal error", err)
-	default:
-		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

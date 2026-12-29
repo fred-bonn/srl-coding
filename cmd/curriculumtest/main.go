@@ -21,14 +21,16 @@ import (
 )
 
 type attemptView struct {
-	ID         string `json:"id"`
-	Assignment string `json:"assignment"`
+	ID          string `json:"id"`
+	ChallengeID string `json:"challenge_id"`
+	Assignment  string `json:"assignment"`
 }
 
 type todayView struct {
 	Lesson *struct {
-		ID     string `json:"id"`
-		Number int    `json:"number"`
+		ID          string `json:"id"`
+		Number      int    `json:"number"`
+		ChallengeID string `json:"challenge_id"`
 	} `json:"lesson"`
 	OpenAttempts []attemptView `json:"open_attempts"`
 	DoneForToday bool          `json:"done_for_today"`
@@ -47,7 +49,6 @@ type seedChallenge struct {
 
 type content struct {
 	solutions map[string]string // assignment → reference solution
-	lessonOf  map[string]string // lesson ID → assignment
 	total     int
 }
 
@@ -163,7 +164,8 @@ func walk(c *content) (lessonsDone int, verified bool, days int) {
 				record(attempt, "no reference solution found", "")
 				continue
 			}
-			intro := view.Lesson != nil && normalize(attempt.Assignment) == c.lessonOf[view.Lesson.ID]
+			// Submitting the lesson's challenge completes the lesson.
+			intro := view.Lesson != nil && attempt.ChallengeID == view.Lesson.ChallengeID
 
 			var run report
 			if err := postJSON("/attempts/"+attempt.ID+"/run", map[string]string{"code": solution}, &run); err != nil {
@@ -179,6 +181,7 @@ func walk(c *content) (lessonsDone int, verified bool, days int) {
 			}
 			if intro {
 				count(&stats, 0, submit.Passed)
+				lessonsDone++
 			} else {
 				count(&stats, 2, submit.Passed)
 			}
@@ -188,12 +191,6 @@ func walk(c *content) (lessonsDone int, verified bool, days int) {
 			submitted++
 		}
 
-		if view.Lesson != nil {
-			if _, err := request("POST", "/lessons/complete", nil); err != nil {
-				fatal(fmt.Errorf("completing lesson %s: %w", view.Lesson.ID, err))
-			}
-			lessonsDone++
-		}
 		if view.Lesson == nil && lessonsDone >= c.total && submitted > 0 {
 			fmt.Printf("intro submissions: %d passed, %d failed\n", stats[0], stats[1])
 			fmt.Printf("review submissions: %d passed, %d failed\n", stats[2], stats[3])
@@ -232,8 +229,7 @@ func record(attempt attemptView, reason, output string) {
 }
 
 func loadContent(lessonsDir, seedDir string) (*content, error) {
-	c := &content{solutions: map[string]string{}, lessonOf: map[string]string{}}
-	lang := filepath.Base(lessonsDir)
+	c := &content{solutions: map[string]string{}}
 	entries, err := os.ReadDir(lessonsDir)
 	if err != nil {
 		return nil, err
@@ -255,7 +251,6 @@ func loadContent(lessonsDir, seedDir string) (*content, error) {
 			return nil, fmt.Errorf("lesson %s: %w", entry.Name(), err)
 		}
 		c.solutions[normalize(string(assignment))] = string(solution)
-		c.lessonOf[lang+"-"+entry.Name()] = normalize(string(assignment))
 		c.total++
 	}
 

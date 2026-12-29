@@ -97,22 +97,43 @@ func (f *fixture) view(t *testing.T) TodayView {
 	return view
 }
 
-// doDay finishes one day's work: the lesson plus every attempt the day
-// arrives with. It must not re-poll: polling jumps the test user to the
-// next work day.
+// doDay finishes one day's work by submitting every attempt the day
+// arrives with; submitting the lesson's challenge completes the lesson.
+// It must not re-poll: polling jumps the test user to the next work day.
 func (f *fixture) doDay(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	view := f.view(t)
-	if view.Lesson != nil {
-		if err := f.svc.CompleteLesson(ctx, f.user.ID); err != nil {
-			t.Fatalf("completing lesson: %v", err)
-		}
-	}
 	for _, attempt := range view.OpenAttempts {
 		if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60); err != nil {
 			t.Fatalf("submitting attempt %s: %v", attempt.ID, err)
 		}
+	}
+}
+
+func TestSubmittingIntroCompletesLesson(t *testing.T) {
+	f := newFixture(t, false)
+	ctx := context.Background()
+	f.view(t) // introduces the lesson's topic and pre-starts its attempt
+
+	lesson, err := f.db.GetCurrentLesson(ctx, f.user.ID)
+	if err != nil {
+		t.Fatalf("current lesson: %v", err)
+	}
+	attempt, err := f.svc.StartAttempt(ctx, f.user.ID, lesson.ChallengeID)
+	if err != nil {
+		t.Fatalf("starting intro attempt: %v", err)
+	}
+	if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(attempt.ID), "solution", 60); err != nil {
+		t.Fatalf("submitting intro: %v", err)
+	}
+
+	next, err := f.db.GetCurrentLesson(ctx, f.user.ID)
+	if err != nil {
+		t.Fatalf("next lesson: %v", err)
+	}
+	if next.ID == lesson.ID {
+		t.Fatalf("submitting the lesson's challenge should complete the lesson, still on %s", lesson.ID)
 	}
 }
 
@@ -158,10 +179,8 @@ func TestRealUserDoneForToday(t *testing.T) {
 	if !view.DoneForToday {
 		t.Fatal("expected done for today")
 	}
-
-	err := f.svc.CompleteLesson(context.Background(), f.user.ID)
-	if !errors.Is(err, ErrLessonAlreadyDoneToday) {
-		t.Fatalf("second lesson same day = %v, want ErrLessonAlreadyDoneToday", err)
+	if view.CurriculumDone {
+		t.Fatal("the curriculum is not done yet")
 	}
 }
 

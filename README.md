@@ -69,9 +69,10 @@ unsandboxed subprocess runner and says so at boot.
 A day's work is one lesson plus the queue of topics due that day. The
 lesson's topic is introduced into the queue the first time the lesson is
 shown, and an open attempt is prepared for every due topic, so the day
-arrives fully assembled. When the lesson is completed and the queue is
-empty, the next breakpoint is reached: real users get the next day's
-lesson on the next calendar day, test users immediately.
+arrives fully assembled. Submitting the lesson's challenge completes the
+lesson itself. When the lesson is completed and the queue is empty,
+the next breakpoint is reached: real users get the next day's lesson on
+the next calendar day, test users immediately.
 
 - POST /auth/register: Creates a user account.
   - Input: JSON with the following fields:
@@ -155,6 +156,7 @@ lesson on the next calendar day, test users immediately.
                     challenge's topic, as a refresher>,
             },
         done_for_today: <Boolean: no work left today>,
+        curriculum_done: <Boolean: every lesson completed>,
     }
     ```
   - Response Headers:
@@ -291,21 +293,6 @@ lesson on the next calendar day, test users immediately.
     - `405`: Wrong method.
     - `409`: Attempt already submitted.
 
-- POST /lessons/complete: Marks today's lesson as completed. One lesson
-  per day; the next lesson becomes current tomorrow, or immediately for
-  test users.
-  - Input: None.
-  - Headers:
-    - `Authorization: Bearer <token>`
-  - Response: `204`, no body.
-  - Response Headers: None required.
-  - Status Codes:
-    - `204`: Lesson completed.
-    - `401`: Missing, invalid, or expired session token.
-    - `405`: Wrong method.
-    - `409`: A lesson was already completed today, or the curriculum is
-      done.
-
 A full day's flow with `curl`:
 
 ```bash
@@ -334,11 +321,8 @@ curl -s -X POST localhost:8080/attempts/$ID/submit \
     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d '{"code":"print(\"Hello, World!\")","duration_seconds":120}'
 
-curl -X POST localhost:8080/lessons/complete \
-    -H "Authorization: Bearer $TOKEN"
-
-# the next breakpoint: /today now shows no lesson (or, for test users,
-# the next lesson immediately)
+# the submit completed the lesson, so /today now shows no lesson (or,
+# for test users, the next lesson immediately)
 curl -s localhost:8080/today -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -364,7 +348,6 @@ go run ./cmd/cli run <attempt_id>                   # run the current code
 go run ./cmd/cli submit <attempt_id>                # submit; accumulated
                                                     # active seconds are
                                                     # sent as duration
-go run ./cmd/cli lesson                             # finish the day's lesson
 go run ./cmd/cli day                                 # resync; test users jump
 ```
 
@@ -379,13 +362,16 @@ go run ./cmd/tui
 ```
 
 Register and log in (`ctrl+t` toggles between the two), and the day's
-work arrives: the current lesson plus whatever the spaced repetition
-produced. Opening an item shows the lesson and assignment rendered as
+work arrives in two sections: the lesson of the day, then the
+challenges the spaced repetition produced (the lesson's own challenge
+is part of the lesson, not a separate item). When the lessons are
+exhausted the section says so and the formatting stays. Opening an item shows the lesson and assignment rendered as
 markdown. `s` opens the challenge's starter code in `$EDITOR` — the
 timer runs while the editor process is open, and run and submit are
 available; closing the editor greys them out until `s` resumes it. `r`
-runs the code against the hidden tests and shows the report, `u`
-submits it, and `l` (in a lesson) marks the lesson completed. In
+runs the code against the hidden tests and shows the report, and `u`
+submits it — submitting the lesson's challenge completes the lesson.
+In
 challenge reviews the assignment comes first and the topic's lesson is
 folded away behind `e` as an expandable refresher.
 

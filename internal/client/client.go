@@ -36,9 +36,10 @@ type AttemptView struct {
 }
 
 type Today struct {
-	Lesson       *LessonView   `json:"lesson"`
-	OpenAttempts []AttemptView `json:"open_attempts"`
-	DoneForToday bool          `json:"done_for_today"`
+	Lesson         *LessonView   `json:"lesson"`
+	OpenAttempts   []AttemptView `json:"open_attempts"`
+	DoneForToday   bool          `json:"done_for_today"`
+	CurriculumDone bool          `json:"curriculum_done"`
 }
 
 type Report struct {
@@ -92,11 +93,6 @@ func (c *Client) Submit(attemptID, code string, durationSeconds int32) (Report, 
 	err := c.postJSON("/attempts/"+attemptID+"/submit",
 		map[string]any{"code": code, "duration_seconds": durationSeconds}, &report)
 	return report, err
-}
-
-func (c *Client) CompleteLesson() error {
-	_, err := c.request("POST", "/lessons/complete", nil)
-	return err
 }
 
 func (c *Client) getJSON(path string, out any) error {

@@ -21,11 +21,9 @@ import (
 )
 
 var (
-	ErrNotAssigned            = errors.New("challenge is not part of today's work")
-	ErrNotFound               = errors.New("not found")
-	ErrAttemptClosed          = errors.New("attempt already completed")
-	ErrLessonAlreadyDoneToday = errors.New("lesson already completed today")
-	ErrCurriculumDone         = errors.New("all lessons completed")
+	ErrNotAssigned   = errors.New("challenge is not part of today's work")
+	ErrNotFound      = errors.New("not found")
+	ErrAttemptClosed = errors.New("attempt already completed")
 )
 
 type Service struct {
@@ -78,6 +76,8 @@ type TodayView struct {
 	Queue        []QueueItem   `json:"queue"`
 	OpenAttempts []AttemptView `json:"open_attempts"`
 	DoneForToday bool          `json:"done_for_today"`
+	// CurriculumDone reports that every lesson has been completed.
+	CurriculumDone bool `json:"curriculum_done"`
 }
 
 func (s *Service) userNow(userID uuid.UUID) time.Time {
@@ -135,7 +135,11 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID, now time.Time) (T
 		return TodayView{}, false, fmt.Errorf("checking lesson progress: %w", err)
 	}
 
-	view := TodayView{Queue: []QueueItem{}, OpenAttempts: []AttemptView{}}
+	view := TodayView{
+		Queue:          []QueueItem{},
+		OpenAttempts:   []AttemptView{},
+		CurriculumDone: errors.Is(lessonErr, sql.ErrNoRows),
+	}
 	showLesson := lessonErr == nil && !completedToday
 	if showLesson {
 		challenge, err := s.db.GetChallenge(ctx, lesson.ChallengeID)
@@ -460,6 +464,20 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID
 	if err := s.scheduleTopic(ctx, userID, challenge.TopicID, now); err != nil {
 		return SubmitReport{}, err
 	}
+	// Submitting the current lesson's challenge completes the lesson.
+	lesson, lessonErr := s.db.GetCurrentLesson(ctx, userID)
+	if lessonErr != nil && !errors.Is(lessonErr, sql.ErrNoRows) {
+		return SubmitReport{}, fmt.Errorf("loading current lesson: %w", lessonErr)
+	}
+	if lessonErr == nil && lesson.ChallengeID == attempt.ChallengeID {
+		if err := s.db.CompleteLesson(ctx, database.CompleteLessonParams{
+			UserID:      userID,
+			LessonID:    lesson.ID,
+			CompletedAt: now,
+		}); err != nil {
+			return SubmitReport{}, fmt.Errorf("completing lesson: %w", err)
+		}
+	}
 	return SubmitReport{RunReport: RunReport(result), SolutionCode: challenge.SolutionCode}, nil
 }
 
@@ -483,30 +501,4 @@ func (s *Service) scheduleTopic(ctx context.Context, userID, topicID uuid.UUID, 
 		return fmt.Errorf("recording due date: %w", err)
 	}
 	return nil
-}
-
-func (s *Service) CompleteLesson(ctx context.Context, userID uuid.UUID) error {
-	now := s.userNow(userID)
-	completedToday, err := s.db.HasCompletedLessonToday(ctx, database.HasCompletedLessonTodayParams{
-		UserID:      userID,
-		CompletedAt: dayStart(now),
-	})
-	if err != nil {
-		return fmt.Errorf("checking lesson progress: %w", err)
-	}
-	if completedToday {
-		return ErrLessonAlreadyDoneToday
-	}
-	lesson, err := s.db.GetCurrentLesson(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrCurriculumDone
-	}
-	if err != nil {
-		return fmt.Errorf("loading current lesson: %w", err)
-	}
-	return s.db.CompleteLesson(ctx, database.CompleteLessonParams{
-		UserID:      userID,
-		LessonID:    lesson.ID,
-		CompletedAt: now,
-	})
 }

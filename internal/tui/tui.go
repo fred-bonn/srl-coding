@@ -200,7 +200,13 @@ func (m *Model) buildItems() {
 		m.items = append(m.items, dayItem{lesson: m.day.Lesson})
 	}
 	for i := range m.day.OpenAttempts {
-		m.items = append(m.items, dayItem{attempt: &m.day.OpenAttempts[i]})
+		attempt := &m.day.OpenAttempts[i]
+		// The lesson's own challenge is part of the lesson item, not a
+		// separate challenge of the day.
+		if m.day.Lesson != nil && attempt.ChallengeID == m.day.Lesson.ChallengeID {
+			continue
+		}
+		m.items = append(m.items, dayItem{attempt: attempt})
 	}
 }
 
@@ -308,28 +314,48 @@ func (m *Model) viewAuth() string {
 }
 
 func (m *Model) viewDay() string {
-	view := titleStyle.Render("Today") + "\n"
-	if len(m.items) == 0 {
-		if m.day.DoneForToday {
-			return view + "\n" + faintStyle.Render("nothing left for today — come back tomorrow")
+	view := titleStyle.Render("Lessons") + "\n"
+	switch {
+	case m.day.Lesson != nil:
+		for i, item := range m.items {
+			if item.lesson == nil {
+				continue
+			}
+			label := fmt.Sprintf("Lesson %d: %s", item.lesson.Number, item.lesson.ID)
+			if i == m.cursor {
+				view += selStyle.Render("❯ "+label) + "\n"
+			} else {
+				view += itemStyle.Render("  "+label) + "\n"
+			}
 		}
-		return view + "\n" + faintStyle.Render("no challenges ready")
+	case m.day.CurriculumDone:
+		view += faintStyle.Render("  exhausted — no more lessons") + "\n"
+	default:
+		view += faintStyle.Render("  done for today — the next lesson arrives tomorrow") + "\n"
 	}
+	view += "\n" + titleStyle.Render("Challenges") + "\n"
+
+	shown := 0
 	for i, item := range m.items {
-		label := ""
-		switch {
-		case item.lesson != nil:
-			label = fmt.Sprintf("Lesson %d: %s", item.lesson.Number, item.lesson.ID)
-		case item.attempt != nil:
-			label = "Challenge: " + assignmentTitle(item.attempt.Assignment)
+		if item.attempt == nil {
+			continue
 		}
+		shown++
+		label := "Challenge: " + assignmentTitle(item.attempt.Assignment)
 		if i == m.cursor {
-			view += selStyle.Render("❯ " + label)
+			view += selStyle.Render("❯ "+label) + "\n"
 		} else {
-			view += itemStyle.Render("  " + label)
+			view += itemStyle.Render("  "+label) + "\n"
 		}
 	}
-	view += "\n\n" + faintStyle.Render("↑/↓: choose  enter: open  r: refresh  q: quit")
+	if shown == 0 {
+		if m.day.DoneForToday {
+			view += faintStyle.Render("  nothing left for today — come back tomorrow") + "\n"
+		} else {
+			view += faintStyle.Render("  none due today") + "\n"
+		}
+	}
+	view += "\n" + faintStyle.Render("↑/↓: choose  enter: open  r: refresh  q: quit")
 	return view
 }
 

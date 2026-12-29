@@ -30,8 +30,6 @@ type submitMsg struct {
 	err    error
 }
 
-type lessonDoneMsg struct{ err error }
-
 type editorTickMsg time.Time
 
 // work is the lesson and challenge view: rendered content above, the
@@ -53,7 +51,6 @@ type work struct {
 	editorOpen bool
 	expanded   bool // challenge view: the refresher lesson is expanded
 	submitted  bool
-	lessonDone bool
 
 	content    viewport.Model
 	report     *client.Report
@@ -149,15 +146,6 @@ func (w *work) Update(msg tea.Msg) (*work, tea.Cmd) {
 		w.reportKind = "submit"
 		w.submitted = true
 		return w, nil
-	case lessonDoneMsg:
-		w.busy = false
-		if msg.err != nil {
-			w.err = msg.err
-			return w, nil
-		}
-		w.err = nil
-		w.lessonDone = true
-		return w, nil
 	}
 
 	key, ok := msg.(tea.KeyMsg)
@@ -208,17 +196,6 @@ func (w *work) Update(msg tea.Msg) (*work, tea.Cmd) {
 		if w.kind == kindChallenge {
 			w.expanded = !w.expanded
 			w.render(w.content.Width + 2)
-		}
-	case "l":
-		if w.kind == kindLesson && !w.lessonDone && !w.busy {
-			w.busy = true
-			c := w.c
-			return w, func() tea.Msg {
-				if err := c.CompleteLesson(); err != nil {
-					return lessonDoneMsg{err: err}
-				}
-				return lessonDoneMsg{}
-			}
 		}
 	}
 	var cmd tea.Cmd
@@ -281,9 +258,6 @@ func (w *work) View(width int) string {
 		hint("u", "submit", w.editorOpen && !w.submitted) +
 		hint("esc", "back", true) +
 		hint("q", "quit", true)
-	if w.kind == kindLesson {
-		actions += hint("l", "lesson done", !w.lessonDone)
-	}
 	if w.kind == kindChallenge {
 		actions += hint("e", "expand", true)
 	}

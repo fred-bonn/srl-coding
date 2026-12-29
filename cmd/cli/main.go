@@ -32,8 +32,6 @@ func main() {
 		err = runAttempt(os.Args[2:])
 	case "submit":
 		err = submitAttempt(os.Args[2:])
-	case "lesson":
-		err = connect().CompleteLesson()
 	default:
 		usage()
 		os.Exit(2)
@@ -54,8 +52,9 @@ commands:
   start <attempt_id>         opens the challenge in $EDITOR, tracking
                              active solving time while it is open
   run <attempt_id>           runs the current code, prints the report
-  submit <attempt_id>        submits the code and accumulated active time
-  lesson                    marks the day's lesson as completed
+  submit <attempt_id>        submits the code and accumulated active
+                             time; submitting the lesson's challenge
+                             completes the lesson
 
 environment:
   SRL_ADDR     server address (default `+defaultAddr+`)
