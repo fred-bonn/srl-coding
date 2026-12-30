@@ -287,22 +287,14 @@ func (s *Service) StartTopicAttempt(ctx context.Context, userID, topicID uuid.UU
 		return AttemptView{}, fmt.Errorf("loading open attempt: %w", err)
 	}
 
-	// First introduction always serves the lesson's static challenge.
-	lesson, lessonErr := s.db.GetLessonByTopic(ctx, topicID)
+	// The current lesson's topic always serves the lesson's challenge,
+	// until the lesson is completed; failed lesson submits retry on it.
+	lesson, lessonErr := s.db.GetCurrentLesson(ctx, userID)
 	if lessonErr != nil && !errors.Is(lessonErr, sql.ErrNoRows) {
-		return AttemptView{}, fmt.Errorf("loading lesson: %w", lessonErr)
+		return AttemptView{}, fmt.Errorf("loading current lesson: %w", lessonErr)
 	}
-	if lessonErr == nil {
-		history, err := s.db.ListCompletedTopicReviews(ctx, database.ListCompletedTopicReviewsParams{
-			UserID:  userID,
-			TopicID: topicID,
-		})
-		if err != nil {
-			return AttemptView{}, fmt.Errorf("listing review history: %w", err)
-		}
-		if len(history) == 0 {
-			return s.StartAttempt(ctx, userID, lesson.ChallengeID)
-		}
+	if lessonErr == nil && lesson.TopicID == topicID {
+		return s.StartAttempt(ctx, userID, lesson.ChallengeID)
 	}
 
 	challengeID, err := s.picker.ReviewChallenge(ctx, userID, topicID)
@@ -461,15 +453,18 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID
 	if rows == 0 {
 		return SubmitReport{}, ErrAttemptClosed
 	}
-	if err := s.scheduleTopic(ctx, userID, challenge.TopicID, now); err != nil {
-		return SubmitReport{}, err
-	}
-	// Submitting the current lesson's challenge completes the lesson.
+
+	// A failed submit on the current lesson's challenge leaves the
+	// lesson open for a retry and does not touch the topic's schedule.
 	lesson, lessonErr := s.db.GetCurrentLesson(ctx, userID)
 	if lessonErr != nil && !errors.Is(lessonErr, sql.ErrNoRows) {
 		return SubmitReport{}, fmt.Errorf("loading current lesson: %w", lessonErr)
 	}
-	if lessonErr == nil && lesson.ChallengeID == attempt.ChallengeID {
+	lessonIntro := lessonErr == nil && lesson.ChallengeID == attempt.ChallengeID
+	if lessonIntro && !result.Passed {
+		return SubmitReport{RunReport: RunReport(result), SolutionCode: challenge.SolutionCode}, nil
+	}
+	if lessonIntro {
 		if err := s.db.CompleteLesson(ctx, database.CompleteLessonParams{
 			UserID:      userID,
 			LessonID:    lesson.ID,
@@ -477,6 +472,9 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID uuid.UUID
 		}); err != nil {
 			return SubmitReport{}, fmt.Errorf("completing lesson: %w", err)
 		}
+	}
+	if err := s.scheduleTopic(ctx, userID, challenge.TopicID, now); err != nil {
+		return SubmitReport{}, err
 	}
 	return SubmitReport{RunReport: RunReport(result), SolutionCode: challenge.SolutionCode}, nil
 }

@@ -419,15 +419,69 @@ func TestSubmitAttemptFailureRecordsIncorrect(t *testing.T) {
 		t.Fatalf("expected correct=false recorded, got %+v", saved.Correct)
 	}
 
-	// A failed review resets the fixed ladder: due tomorrow.
+	// A failed lesson submit does not punish the schedule: the topic
+	// stays due today, so the lesson can be retried.
 	var due time.Time
 	for _, ut := range f.db.UserTopics {
 		if ut.TopicID == f.topicIDs[0] {
 			due = ut.DueAt
 		}
 	}
-	if !due.Equal(f.clock.Add(24 * time.Hour)) {
-		t.Fatalf("topic due at %v, want %v", due, f.clock.Add(24*time.Hour))
+	if !due.Equal(dayStart(f.clock)) {
+		t.Fatalf("topic due at %v, want %v (unchanged, due today)", due, dayStart(f.clock))
+	}
+}
+
+func TestFailedLessonSubmitRetriesSameDay(t *testing.T) {
+	f := newFixture(t, false)
+	f.run.pass = false
+	ctx := context.Background()
+	view := f.view(t)
+
+	intro := view.OpenAttempts[0]
+	report, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(intro.ID), "wrong", 30)
+	if err != nil {
+		t.Fatalf("submitting intro: %v", err)
+	}
+	if report.Passed {
+		t.Fatal("expected fail")
+	}
+	if report.SolutionCode == "" {
+		t.Fatal("a failed submit still reveals the reference solution")
+	}
+
+	// The lesson is not completed by a failed submit.
+	lesson, err := f.db.GetCurrentLesson(ctx, f.user.ID)
+	if err != nil {
+		t.Fatalf("current lesson: %v", err)
+	}
+	if lesson.ID != "python-001-topic" {
+		t.Fatalf("lesson should still be current, got %s", lesson.ID)
+	}
+
+	// The retry re-serves the lesson's own challenge.
+	retry := f.view(t)
+	if len(retry.OpenAttempts) != 1 {
+		t.Fatalf("expected one retry attempt, got %+v", retry.OpenAttempts)
+	}
+	if retry.OpenAttempts[0].ChallengeID != intro.ChallengeID {
+		t.Fatalf("retry should serve the lesson's challenge, got %s", retry.OpenAttempts[0].ChallengeID)
+	}
+	if retry.OpenAttempts[0].ID == intro.ID {
+		t.Fatal("the retry should be a fresh attempt, not the closed one")
+	}
+
+	// A passing retry completes the lesson.
+	f.run.pass = true
+	if _, err := f.svc.SubmitAttempt(ctx, f.user.ID, uuid.MustParse(retry.OpenAttempts[0].ID), "solution", 60); err != nil {
+		t.Fatalf("submitting retry: %v", err)
+	}
+	next, err := f.db.GetCurrentLesson(ctx, f.user.ID)
+	if err != nil {
+		t.Fatalf("next lesson: %v", err)
+	}
+	if next.ID == lesson.ID {
+		t.Fatal("a passing retry should complete the lesson")
 	}
 }
 

@@ -97,8 +97,10 @@ unsandboxed subprocess runner and says so at boot.
 A day's work is one lesson plus the queue of topics due that day. The
 lesson's topic is introduced into the queue the first time the lesson is
 shown, and an open attempt is prepared for every due topic, so the day
-arrives fully assembled. Submitting the lesson's challenge completes the
-lesson itself. When the lesson is completed and the queue is empty,
+arrives fully assembled. Submitting the lesson's challenge successfully
+completes the lesson itself; a failed submit reveals the reference
+solution but leaves the lesson open — the same challenge is re-served
+for a retry, and the topic's schedule is untouched. When the lesson is completed and the queue is empty,
 the next breakpoint is reached: real users get the next day's lesson on
 the next calendar day, test users immediately.
 

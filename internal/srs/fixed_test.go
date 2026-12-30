@@ -15,15 +15,20 @@ func TestFixedNextDue(t *testing.T) {
 		want    time.Duration
 	}{
 		{"no reviews yet", nil, 0},
-		{"failed intro", []bool{false}, day},
-		{"first success", []bool{true}, day},
-		{"two successes", []bool{true, true}, 3 * day},
-		{"three successes", []bool{true, true, true}, 7 * day},
-		{"four successes", []bool{true, true, true, true}, 14 * day},
-		{"five successes", []bool{true, true, true, true, true}, 30 * day},
-		{"successes cap out", []bool{true, true, true, true, true, true, true}, 30 * day},
-		{"failure resets streak", []bool{true, true, true, false, true, true}, 3 * day},
-		{"failure after cap", []bool{true, true, true, true, true, true, false}, day},
+		{"lesson phase failure", []bool{false}, day},
+		{"lesson completed", []bool{true}, day},
+		{"two passes", []bool{true, true}, 3 * day},
+		{"three passes", []bool{true, true, true}, 7 * day},
+		{"four passes", []bool{true, true, true, true}, 14 * day},
+		{"five passes", []bool{true, true, true, true, true}, 30 * day},
+		{"passes cap out", []bool{true, true, true, true, true, true, true}, 30 * day},
+		{"failure at step 1 is forgiven", []bool{true, false}, day},
+		{"pass after a forgiven failure advances", []bool{true, false, true}, 3 * day},
+		{"repeated failures at step 1 stay on step 1", []bool{true, false, false, false}, day},
+		{"failure at step 2 resets to step 1", []bool{true, true, false}, day},
+		{"re-climb after a reset", []bool{true, true, false, true}, 3 * day},
+		{"failure at step 3 resets to step 1", []bool{true, true, true, false}, day},
+		{"lesson phase failures are invisible", []bool{false, false, true}, day},
 	}
 
 	for _, tt := range tests {
