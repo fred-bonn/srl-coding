@@ -86,6 +86,8 @@ func requireConfig(input any) {
 - The architecture reference lives in
   `~/.opencode/plan/srl-coding-architecture.md`. Schema changes,
   endpoint changes, and new subsystems update it in the same change.
+- Never modify, move, or overwrite `.env` — it holds the user's real
+  credentials. `.env.example` is the only env file to touch.
 
 ## Schema changes and the seed command
 
