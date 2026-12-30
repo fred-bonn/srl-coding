@@ -36,6 +36,34 @@ In short:
    user again, as a generated challenge: either freshly generated, or fetched
    from the database of existing challenges.
 
+## Setup
+
+Prerequisites: Go 1.27, a PostgreSQL database, and Docker (learner code
+executes in throwaway containers).
+
+```
+make setup
+```
+
+On a fresh checkout this creates `.env` from `.env.example` — fill in
+`DATABASE_URL` and re-run. A complete run installs the goose migration
+tool, builds the server and both clients into `bin/`, and applies the
+migrations.
+
+Optionally add `OPENCODE_API_KEY` or `OPENROUTER_API_KEY` to `.env` to
+enable challenge generation; with neither key, reviews reuse existing
+challenges. `make seed` resets the content tables and users.
+
+Run the server with the environment loaded:
+
+```
+set -a; . ./.env; set +a
+./bin/srl-server
+```
+
+The server listens on `:8080` (`ADDR` to change), syncs the lessons into
+the database at boot, and prepares the sandbox image on first use.
+
 ## API
 
 The server lives in `cmd/server` and speaks plain JSON over HTTP, built on
