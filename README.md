@@ -54,15 +54,16 @@ Optionally add `OPENCODE_API_KEY` or `OPENROUTER_API_KEY` to `.env` to
 enable challenge generation; with neither key, reviews reuse existing
 challenges. `make seed` resets the content tables and users.
 
-Run the server with the environment loaded:
+Run the server:
 
 ```
-set -a; . ./.env; set +a
-./bin/srl-server
+make serve
 ```
 
-The server listens on `:8080` (`ADDR` to change), syncs the lessons into
-the database at boot, and prepares the sandbox image on first use.
+`make serve` loads `.env` into the server's environment itself — the
+launching shell needs nothing. The server listens on `:8080` (`ADDR` to
+change), syncs the lessons into the database at boot, and prepares the
+sandbox image on first use.
 
 ## API
 

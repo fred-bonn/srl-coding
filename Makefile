@@ -1,6 +1,13 @@
 -include .env
 
-.PHONY: setup migrate-up migrate-down seed curriculum-test
+# .env values are exported to the server's environment by make serve,
+# so the server never depends on the launching shell having sourced it.
+export DATABASE_URL
+export OPENROUTER_API_KEY
+export OPENCODE_API_KEY
+export TEST_USERS
+
+.PHONY: setup serve migrate-up migrate-down seed curriculum-test
 
 setup:
 	@if [ ! -f .env ]; then \
@@ -17,10 +24,14 @@ setup:
 	goose -dir sql/schema postgres "$(DATABASE_URL)" up; \
 	echo ""; \
 	echo "setup complete."; \
-	echo "  run the server:  set -a; . ./.env; set +a; ./bin/srl-server"; \
+	echo "  run the server:  make serve"; \
 	echo "  clients:         ./bin/srl-cli, ./bin/srl-tui"; \
 	echo "  optional:        make seed (resets content and users)"; \
 	echo "                   OPENCODE_API_KEY or OPENROUTER_API_KEY in .env enables generation"
+serve:
+	@test -x bin/srl-server || (echo "bin/srl-server is missing; run: make setup" && exit 1)
+	@test -n "$(DATABASE_URL)" || (echo "DATABASE_URL is not set. Copy .env.example to .env and fill in your connection string." && exit 1)
+	./bin/srl-server
 
 migrate-up:
 	@test -n "$(DATABASE_URL)" || (echo "DATABASE_URL is not set. Copy .env.example to .env and fill in your connection string." && exit 1)
